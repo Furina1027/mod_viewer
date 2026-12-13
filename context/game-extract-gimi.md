@@ -7,8 +7,8 @@ proof is in [weight-rig.md](weight-rig.md).
 ## Reader and index
 
 - The same pinned reader in `--gi` mode with the database ACL decoder rebuilt from
-  the same unmodified source. Accept only the global `GenshinImpact_Data` layout:
-  blocks are `StreamingAssets` plus `Persistent` one directory below
+  the same unmodified source. Accept `GenshinImpact_Data` and `YuanShen_Data`
+  layouts: blocks are `StreamingAssets` plus `Persistent` one directory below
   `AssetBundles/blocks`, a `Persistent` copy replacing the same relative path.
 - Index Mesh, Avatar, AnimationClip, AnimatorController, SkinnedMeshRenderer and Follow rows
   (`game-gimi-<hash>.json`, ZZZ reuse/staleness rules); renderer rows keep only path and explicit mesh/Avatar

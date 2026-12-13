@@ -57,8 +57,10 @@ CAB and PathID. Never resolve an object by CAB basename or PathID alone.
 
 `--gi <game folder> --work <directory>` reads Genshin Impact `Blb` blocks with
 the same pinned reader and protocol. Block paths must name a file one directory
-below `GenshinImpact_Data/StreamingAssets/AssetBundles/blocks/` or
-`GenshinImpact_Data/Persistent/AssetBundles/blocks/`; choosing between a
+below `GenshinImpact_Data/StreamingAssets/AssetBundles/blocks/`,
+`GenshinImpact_Data/Persistent/AssetBundles/blocks/`,
+`YuanShen_Data/StreamingAssets/AssetBundles/blocks/` or
+`YuanShen_Data/Persistent/AssetBundles/blocks/`; choosing between a
 `Persistent` copy and its `StreamingAssets` original is the Python adapter's job.
 Scans list meshes (with section shapes), Avatars, animation clips,
 AnimatorControllers and SkinnedMeshRenderer routes with complete locators. The

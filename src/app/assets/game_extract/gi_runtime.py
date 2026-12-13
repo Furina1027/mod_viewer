@@ -6,8 +6,10 @@ from core.games.registry import extraction_profile
 from . import unity_runtime
 
 EXTRACTION = "gi"  # game-folder extraction id; also the persisted report `game`
-DATA = "GenshinImpact_Data"
-BLOCK_DIRS = (DATA + "/StreamingAssets/AssetBundles/blocks", DATA + "/Persistent/AssetBundles/blocks")
+DATA_DIRS = ("GenshinImpact_Data", "YuanShen_Data")
+BLOCK_SUBDIRS = ("StreamingAssets/AssetBundles/blocks", "Persistent/AssetBundles/blocks")
+DATA = DATA_DIRS[0]
+BLOCK_DIRS = tuple(f"{DATA}/{subdir}" for subdir in BLOCK_SUBDIRS)
 # Discovery metadata has its own version; clip-only helper changes keep a ready index.
 # gi-2 adds SkinnedMeshRenderer routes for facial curves; gi-3 keeps only character
 # data plus the material and texture files their renderers lead to; gi-4 also keeps
@@ -23,24 +25,34 @@ def label():
     return extraction_profile(EXTRACTION).label
 
 
+def _data_directory(root):
+    """Return the data directory holding at least one block tree, if any."""
+    for name in DATA_DIRS:
+        if any((root / name / subdir).is_dir() for subdir in BLOCK_SUBDIRS):
+            return name
+    return None
+
+
 def validate_folder(folder):
     requested = Path(folder).absolute()
     root = requested.resolve()
-    if root != requested:
-        raise ValueError(f"Choose the {label()} game folder containing {BLOCK_DIRS[0]}.")
-    if not (root / BLOCK_DIRS[0]).is_dir():
-        if (root / "YuanShen_Data").is_dir():
-            raise ValueError(f"Only the global {label()} client layout ({DATA}) is supported.")
-        raise ValueError(f"Choose the {label()} game folder containing {BLOCK_DIRS[0]}.")
-    archives(root)
+    data = _data_directory(root)
+    if root != requested or data is None:
+        raise ValueError(
+            f"Choose the {label()} game folder containing "
+            "GenshinImpact_Data or YuanShen_Data.")
+    archives(root, data)
     return root
 
 
-def archives(root):
+def archives(root, data=None):
     root = Path(root).resolve()
+    data = data or _data_directory(root)
+    if data is None:
+        raise ValueError(f"The selected {label()} installation contains no block archives.")
     effective = {}
-    for name in BLOCK_DIRS:
-        directory = root / name
+    for subdir in BLOCK_SUBDIRS:
+        directory = root / data / subdir
         if not directory.exists():
             continue
         for member in (directory, *directory.parents):

@@ -59,7 +59,7 @@ internal static class Program
     private static readonly string[] ZzzBlocks = ["ZenlessZoneZero_Data/StreamingAssets/Blocks/", "ZenlessZoneZero_Data/Persistent/Blocks/"];
     // Genshin keeps one directory level below each tree (blocks/NN/name.blk).
     private static readonly string[] GiBlocks =
-        ["GenshinImpact_Data/StreamingAssets/AssetBundles/blocks/", "GenshinImpact_Data/Persistent/AssetBundles/blocks/"];
+        ["GenshinImpact_Data/StreamingAssets/AssetBundles/blocks/", "GenshinImpact_Data/Persistent/AssetBundles/blocks/", "YuanShen_Data/StreamingAssets/AssetBundles/blocks/", "YuanShen_Data/Persistent/AssetBundles/blocks/"];
 
     private static string Block(string root, string relative, bool gi)
     {

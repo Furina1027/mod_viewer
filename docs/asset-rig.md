@@ -100,8 +100,8 @@ source. The metadata-only Asset index and original capture files are unchanged.
 
 ## Genshin Impact (GIMI)
 
-Choose the game folder containing `GenshinImpact_Data` (the CN `YuanShen_Data`
-layout is not supported). Indexing reads every block once (a few minutes); a
+Choose the game folder containing `GenshinImpact_Data` or `YuanShen_Data`.
+Indexing reads every block once (a few minutes); a
 `Persistent` block replaces the `StreamingAssets` block with the same path.
 Extraction finds the character's Avatar from the meshes in the same bundle, proves
 every captured component against native triangles, UVs, float weights and inverse

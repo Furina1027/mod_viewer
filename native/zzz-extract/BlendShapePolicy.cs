@@ -6,7 +6,11 @@ internal static class BlendShapePolicy
 {
     internal static bool? Read(string root, Game game)
     {
-        string data = game.Type == GameType.GI ? "GenshinImpact_Data" : "ZenlessZoneZero_Data";
+        string[] dataDirectories = game.Type == GameType.GI
+            ? ["GenshinImpact_Data", "YuanShen_Data"]
+            : ["ZenlessZoneZero_Data"];
+        string data = dataDirectories.FirstOrDefault(
+            name => File.Exists(Path.Combine(root, name, "globalgamemanagers"))) ?? dataDirectories[0];
         string path = Path.Combine(root, data, "globalgamemanagers");
         if (!File.Exists(path) || new FileInfo(path).Length > 16 * 1024 * 1024) return null;
         Program.ValidateFile(root, path);

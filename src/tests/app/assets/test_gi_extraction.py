@@ -133,8 +133,13 @@ def test_gi_folder_validation_and_effective_block_set(tmp_path):
     with pytest.raises(ValueError, match="Choose the Genshin Impact game folder"):
         gi_runtime.validate_folder(missing)
     (missing / "YuanShen_Data").mkdir()
-    with pytest.raises(ValueError, match="global Genshin Impact client layout"):
+    with pytest.raises(ValueError, match="GenshinImpact_Data or YuanShen_Data"):
         gi_runtime.validate_folder(missing)
+
+    cn = tmp_path / "cn"
+    write_block(cn, "YuanShen_Data/" + gi_runtime.BLOCK_SUBDIRS[0] + "/00/1.blk")
+    assert gi_runtime.validate_folder(cn) == cn.resolve()
+    assert [file.name for file in gi_runtime.archives(cn)] == ["1.blk"]
 
     folder = tmp_path / "game"
     streaming = gi_runtime.BLOCK_DIRS[0]
