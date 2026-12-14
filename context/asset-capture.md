@@ -24,8 +24,7 @@ rules they must follow.
   folder this account may not reset (owned by another account) is skipped, while a
   sidecar that cannot be reset still rolls the install back.
 - Viewer exports carry the `mod-viewer` marker, which never identifies a game.
-  ZZMI/GIMI keep `hash.json`; WWMI uses native `Metadata.json`, `TextureUsage.json`
-  and `Component N.fmt/.vb/.ib`.
+  ZZMI/GIMI keep `hash.json`.
 - All games plan folders by position-buffer hash and make each object
   self-contained: its own metadata, geometry and texture copies, no parent/sibling
   references, cross-object hardlinks, root hash manifest or root textures. The
@@ -33,16 +32,8 @@ rules they must follow.
   layout and position hash and keep IB identity, draw ranges and distinct payloads;
   legacy flat/nested layouts stay readable. Buffer grouping assigns no Body/Face/
   Weapon semantics and excludes no supported geometry. Users may delete or disable
-  object folders; siblings must still load.
-- WWMI: each ATTRIBUTE draw range is its own component, globally numbered
-  `Component001`... (component_name equals mesh label; no per-object restart or A/B
-  parts; explicit internal names replace the prefix but keep numbering). Store only
-  referenced vertices with local indices, all channels and 4/8 influences; keep
-  exact source range, base and resource identity in provenance. `vb0_hash`
-  identifies the position buffer separately from the captured IB hash. Geometry
-  files stay independent; only textures share bytes within an object. Keep native
-  winding on export and apply the viewer convention once on load. GIMI/ZZMI keep IB
-  precedence regardless of the format marker.
+  object folders; siblings must still load. GIMI/ZZMI keep IB precedence regardless
+  of the format marker.
 
 ## Capture inputs and budgets
 
@@ -104,16 +95,16 @@ rules they must follow.
 - Pass choice: recognized material passes outrank effects and inherited passes
   with more resources; bound-resource count is not evidence, and unresolved ties
   use the first captured color pass.
-- Diffuse/material-family recognition (GIMI, ZZMI, WWMI) needs the destination
+- Diffuse/material-family recognition (GIMI, ZZMI) needs the destination
   Asset type's capture family (profile `asset.capture`; log, loader and folder
   names never select it), a color pass, bound shader/resource identities and the complete family's
   format/size/shared-resource signature (e.g. GIMI material triplets, layered eye
-  families, WWMI hair/face/eye/unlit families). A complete family outranks simpler
+  families). A complete family outranks simpler
   or inherited ones; partial, distinct or contaminated members cannot prove it.
   Classify with the full binding set while legacy triplet ranking keeps its
   first-three-slot scope; replaced ramp snapshots prove nothing. Never infer GIMI
-  MaterialMap, never relabel sRGB eye layers as LightMap/MaterialMap, never infer
-  other WWMI roles or drop unknown candidates; ambiguous or non-primary masks stay
+  MaterialMap, never relabel sRGB eye layers as LightMap/MaterialMap, never drop
+  unknown candidates; ambiguous or non-primary masks stay
   report suggestions.
 - Pixel fallback runs only in extraction, on unclassified, uncontaminated,
   non-auxiliary color/data encodings (float, HDR and typeless never qualify);
@@ -132,9 +123,6 @@ rules they must follow.
   hash/payload pair is one file named for its first owner; each consumer keeps
   its own role and reference; distinct hashes or payloads stay separate. Extra
   sharing may use output-only hardlinks, always within one object folder.
-- WWMI names are `Components-0-1 t=hash.ext` listing exactly the referencing
-  ordinals; one file per hash/payload per object, with an object-local content
-  suffix for same-hash collisions.
 - Hashless snapshots recover identity only from that exact snapshot's logged dedup
   alias; explicit filename hashes win; never inherit an earlier slot's hash or
   search sibling captures. Keep export identity validation strict.

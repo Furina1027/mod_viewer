@@ -1,9 +1,6 @@
 """Prove which skeleton program one INI's component draws skin against.
 
-Either a merged-skeleton program, the stock R8 template that WWMI-style mods emit
-(see ``skeleton_programs_modern``), or a per-component skeleton left untouched by
-the INI. These are bounded INI proofs, not shader execution or numeric palette
-guessing.
+These are bounded INI proofs, not shader execution or numeric palette guessing.
 """
 
 import re
@@ -289,69 +286,3 @@ def pixel_draw_lists(sections, own_resources=True):
                 result.discard(name)
                 changed = True
     return frozenset(result)
-
-
-def native_component_palettes(sections, external_neutral=frozenset()):
-    """Return ``(root section -> (hash, first, count), altered resources)``.
-
-    WWMI keeps the game's per-component skeleton bound in ``vs-cb3``/``vs-cb4``
-    unless a mod merges or replaces it. An INI that never runs a skeleton or
-    Blend remapper, never assigns the vertex shader, its skeleton CBs, Blend
-    input layout or the WWMI palette variables, therefore skins every draw of a
-    ``match_first_index`` component override with that component's native
-    palette. Custom shader sections restore their pipeline state, so only their
-    resource use counts. Calls outside the INI must be WWMI core helpers, the
-    RabbitFX pixel helpers, output-only 3DMigoto built-ins or sibling
-    ``external_neutral`` pixel/draw lists.
-    Resources assigned anywhere, or read other than as a ``vbN`` binding, are
-    returned as altered and cannot back a native Blend.
-    """
-    commands = _commands(sections)
-    if not commands:
-        return {}, frozenset()
-    altered, components = set(), {}
-    for name, lines in commands.items():
-        if name.startswith("resource"):
-            continue
-        shader = name.startswith("customshader")
-        fields = {}
-        for _phase, line in lines:
-            if _control(line):
-                continue
-            key, value = _assignment(line)
-            if key is None:
-                continue
-            if key == "run" and (value in _SKELETON_SHADERS or not (
-                    value in commands or "\\wwmiv1\\" in value or value in _PIXEL_HELPERS
-                    or value in _OUTPUT_BUILTINS or value in external_neutral)):
-                return {}, frozenset()
-            if not shader and (key in _SKELETON_KEYS or (key.startswith("vb") and "->" in key)):
-                return {}, frozenset()
-            if key.startswith("resource"):
-                altered.add(key)
-            if not re.fullmatch(r"vb\d+", key):
-                altered.update(re.findall(r"\bresource[\w.\-\\]+", value))
-            if key in _COMPONENT_FIELDS:
-                fields.setdefault(key, []).append(value)
-        if name.startswith("textureoverride") and all(len(fields.get(key, ())) == 1 for key in _COMPONENT_FIELDS):
-            geometry_hash, first, count = (fields[key][0] for key in _COMPONENT_FIELDS)
-            if _match(r"[0-9a-f]{8}", geometry_hash) and first.isdigit() and count.isdigit():
-                components[name] = geometry_hash, int(first), int(count)
-    return components, frozenset(altered)
-
-
-def merged_skeleton_layouts(sections, external_neutral=frozenset()):
-    """Return root-section -> (Blend resource, full component layout) proofs.
-
-    ``external_neutral`` names sibling-INI pixel/draw lists (see
-    ``pixel_draw_lists``) that a proven draw scope may call.
-    """
-    commands = _commands(sections)
-    if not commands or _MERGER in commands or any(name in commands for name in _PIXEL_HELPERS):
-        return {}
-    if not any(line == f"run = {_MERGER}" for lines in commands.values() for _phase, line in lines):
-        return {}
-    from .skeleton_programs_modern import modern_merged_layouts
-
-    plain = _without_pixel_state(commands)
-    return modern_merged_layouts(commands, plain, external_neutral)

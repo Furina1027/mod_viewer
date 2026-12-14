@@ -33,10 +33,10 @@ PROFILE_DIRECTORY = Path(__file__).resolve().parent / "profiles"
 ASSET_LAYOUTS = frozenset({"hash_components", "component_metadata"})
 # Game-folder extraction adapters are per-game code; a profile names one by id
 # (ids are also the persisted `game` value of extraction reports).
-ASSET_EXTRACTION_BACKENDS = frozenset({"wuwa", "zzz", "gi", "nte"})
+ASSET_EXTRACTION_BACKENDS = frozenset({"zzz", "gi"})
 # Frame-dump capture classifier families (app/assets/extractor/profiles modules);
 # ids also appear in persisted `inferred_<family>_pass_format_bindings` role confidences.
-ASSET_CAPTURE_FAMILIES = frozenset({"gimi", "zzz", "wwmi"})
+ASSET_CAPTURE_FAMILIES = frozenset({"gimi", "zzz"})
 ASSET_INDEX_DIALECTS = frozenset({"gimi", "zzmi"})
 _ASSET_TYPE_RE = re.compile(r"[A-Z][A-Z0-9_]*")
 # Capabilities that only the hash-component family implements.

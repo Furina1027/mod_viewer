@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.assets.game_extract import animator_sequences, montage_sequences
+from app.assets.game_extract import animator_sequences
 
 
 def edge(dest, *conditions, exit_time=1.0, has_exit=False, fade=0.0, fixed=True, offset=0.0):
@@ -78,9 +78,6 @@ def test_frame_window_sequences_route_selectors_and_clamp_fades(controller, clip
     assert [item["name"] for item in named] == ["UI · " + item[0] for item in expected]
 
 
-ROOT = "Client/Content/Role/Character01"
-STAND, ACTION, LOOP = (f"{ROOT}/CommonAnim/{name}" for name in ("Stand01", "Action01", "Loop01"))
-MONTAGE_CLIPS = {STAND: ("clip-stand", 2.0), ACTION: ("clip-action", 5.0), LOOP: ("clip-loop", 1.0)}
 
 
 def show(loop=True, end_dest=2, end_exit=None, extra=(), end_machine="Group01"):
@@ -157,82 +154,3 @@ def test_exit_time_branches_on_one_input_continue_only_when_exhaustive_and_ident
     result = animator_sequences.derive(controller, clips, animator_sequences.NORMALIZED_TIME)
     assert [[(step["clip"], step["start"], step["leave"], step["fade"]) for step in item["steps"]]
             for item in result] == expected
-
-
-def segment(package, begin, first, last, rate=1.0, loops=1):
-    return dict(AnimReference=dict(ObjectPath=package + ".0"), StartPos=begin, AnimStartTime=first,
-                AnimEndTime=last, AnimPlayRate=rate, LoopingCount=loops)
-
-
-def montage(segments, sections=()):
-    return dict(SlotAnimTracks=[dict(SlotName="DefaultSlot", AnimTrack=dict(AnimSegments=list(segments)))],
-                CompositeSections=[dict(SectionName=name, SegmentBeginTime=begin, NextSectionName=following)
-                                   for name, begin, following in sections])
-
-
-@pytest.mark.parametrize("properties, expected, reason", [
-    # Segments play back to back with hard cuts; one unlinked default section ends the montage.
-    (montage([segment(STAND, 0, 0, 0.3), segment(ACTION, 0.3, 0, 5.0)], [("Default", 0, "None")]),
-     (False, 0, [("clip-stand", 0, 0.3), ("clip-action", 0, 5.0)]), None),
-    # Looping segments expand, and a link back to the first section repeats the timeline.
-    (montage([segment(STAND, 0, 0.2, 0.7), segment(LOOP, 0.5, 0, 1, loops=2)],
-             [("Start", 0, "Loop"), ("Loop", 0.5, "Start")]),
-     (True, 0.2, [("clip-stand", 0.2, 0.7), ("clip-loop", 0, 1), ("clip-loop", 0, 1)]), None),
-    # A later section looping on itself plays once; an unlinked first section ends the montage.
-    (montage([segment(STAND, 0, 0, 0.5), segment(LOOP, 0.5, 0, 1)], [("Start", 0, "Loop"), ("Loop", 0.5, "Loop")]),
-     (False, 0, [("clip-stand", 0, 0.5), ("clip-loop", 0, 1)]), None),
-    (montage([segment(STAND, 0, 0, 0.5), segment(LOOP, 0.5, 0, 1)], [("Start", 0, None), ("End", 0.5, None)]),
-     None, None),
-    # Sections split a segment at their boundary without changing its clip time.
-    (montage([segment(ACTION, 0, 1, 3)], [("Start", 0, "Rest"), ("Rest", 0.5, None)]),
-     (False, 0, [("clip-action", 1, 1.5), ("clip-action", 1.5, 3)]), None),
-    (montage([segment(STAND, 0, 0, 2)]), None, None),
-    (montage([segment(STAND, 0, 0, 0.3), segment(ACTION, 0.3, 0, 1, rate=0.5)]), None,
-     "Montage play rates other than 1 are not supported."),
-    (montage([segment(STAND, 0, 0, 0.3), segment(f"{ROOT}/CommonAnim/Other01", 0.3, 0, 1)]), None,
-     "A montage segment's clip was not converted."),
-    (montage([segment(STAND, 0, 0, 0.3), segment(ACTION, 0.5, 0, 1)]), None, "Montage segments are not contiguous."),
-    (montage([segment(STAND, 0, 0, 2.5), segment(ACTION, 2.5, 0, 1)]), None, "A montage segment exceeds its clip."),
-])
-def test_montage_timelines_follow_segments_and_section_links(properties, expected, reason):
-    result, skipped = montage_sequences.sequences([(f"{ROOT}/CommonAnim/AM_Test01", properties)], MONTAGE_CLIPS, ROOT)
-    assert [item["reason"] for item in skipped] == ([reason] if reason else [])
-    assert [(item["cyclic"], item["restart"], [(step["clip"], step["start"], step["leave"]) for step in item["steps"]])
-            for item in result] == ([expected] if expected else [])
-    assert all(item["name"] == "AM_Test01" and item["id"].startswith("seq-")
-               and all(step["fade"] == 0 for step in item["steps"]) for item in result)
-
-
-def test_montage_sequences_name_shared_montage_names_by_folder_and_drop_duplicates():
-    properties = montage([segment(STAND, 0, 0, 0.3), segment(ACTION, 0.3, 0, 5.0)])
-    other = montage([segment(STAND, 0, 0, 0.4), segment(ACTION, 0.4, 0, 5.0)])
-    result, skipped = montage_sequences.sequences(
-        [(f"{ROOT}/CommonAnim/Extra/AM_Test01", other), (f"{ROOT}/CommonAnim/AM_Test01", properties),
-         (f"{ROOT}/CommonAnim/AM_Copy01", properties)], MONTAGE_CLIPS, ROOT)
-    assert skipped == []
-    # Sorted by package; an identical timeline is listed once.
-    assert [item["name"] for item in result] == ["AM_Copy01", "AM_Test01 (CommonAnim/Extra)"]
-
-
-@pytest.mark.parametrize("names, expected", [
-    # One sequence per end variant, ordered Start, Loop, End; case does not matter.
-    (["Charge01_Start", "Charge01_loop", "Charge01_End01", "Charge01_End02"],
-     ["Charge01_Start – Charge01_End01", "Charge01_Start – Charge01_End02"]),
-    # Two parts are enough; a lone part, or a stem with two starts, is never guessed.
-    (["Air01_Start", "Air01_End", "Solo01_Loop", "Twin01_Start", "twin01_start", "Twin01_End"],
-     ["Air01_Start – Air01_End"]),
-])
-def test_name_ordered_start_loop_end_previews(names, expected):
-    clips = {f"{ROOT}/CommonAnim/{name}": (f"clip-{number}", 1.0 + number) for number, name in enumerate(names)}
-    # The same names in another folder form their own group.
-    clips[f"{ROOT}/CommonAnim/UiAnim/Air01_Loop"] = ("clip-ui", 3.0)
-    result = montage_sequences.name_sequences(clips)
-    assert [item["name"] for item in result] == expected
-    # The viewer marks name-ordered previews from this flag, not from their names.
-    assert all(item["by_name"] is True for item in result)
-    by_name = {name: clips[f"{ROOT}/CommonAnim/{name}"] for name in names}
-    first = result[0]
-    assert all(step["start"] == 0 and step["fade"] == 0 for step in first["steps"]) and not first["cyclic"]
-    parts = first["name"].split(" – ")
-    assert first["steps"][0]["clip"] == by_name[parts[0]][0] and first["steps"][-1]["clip"] == by_name[parts[1]][0]
-    assert first["id"] not in {item["id"] for item in montage_sequences.name_sequences(clips, exclude={first["id"]})}

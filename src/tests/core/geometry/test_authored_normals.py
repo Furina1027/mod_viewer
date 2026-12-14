@@ -2,12 +2,10 @@
 
 import os
 import struct
-import math
 
 import pytest
 
 from core.geometry.draw_call import DrawCall
-from core.geometry.conventions import geometry_convention_for
 from core.ini.parser import (build_draw_groups, extract_resources,
                              merge_sections)
 from core.geometry.mesh_builder import GeometryBlob, build_mesh_result
@@ -168,14 +166,6 @@ def _write_packed_fixture(tmp_path, points, indices, normal_values,
     return _build(groups, tmp_path, game_profile=game_profile)
 
 
-def test_wuwa_normalizes_winding_without_rewriting_authored_normals(tmp_path):
-    points = [(0., 0., 0.), (1., 0., 0.), (0., 1., 0.)]
-    meshes, geometry = _write_packed_fixture(
-        tmp_path, points, (0, 2, 1), [(0, 0, 127)] * 3, "wuwa")
-    entry = next(iter(meshes.values()))
-    assert _indices(geometry, entry["idx"]) == (0, 1, 2)
-    assert _values(geometry, entry["normal"]) == (
-        0., 0., 1., 0., 0., 1., 0., 0., 1.)
 
 
 def test_non_wuwa_keeps_authored_index_order(tmp_path):
@@ -188,66 +178,12 @@ def test_non_wuwa_keeps_authored_index_order(tmp_path):
         0., 0., 1., 0., 0., 1., 0., 0., 1.)
 
 
-def test_wuwa_preserves_mixed_authored_normals_in_one_draw(tmp_path):
-    points = [(0., 0., 0.), (1., 0., 0.), (0., 1., 0.)] * 2
-    meshes, geometry = _write_packed_fixture(
-        tmp_path, points, (0, 2, 1, 3, 5, 4),
-        [(0, 0, 127)] * 3 + [(0, 0, 128)] * 3, "wuwa",
-        PACKED_INI.replace("drawindexed = 3, 0, 0",
-                           "drawindexed = 6, 0, 0"))
-    entry = next(iter(meshes.values()))
-    assert _indices(geometry, entry["idx"]) == (0, 1, 2, 3, 4, 5)
-    assert _values(geometry, entry["normal"]) == (
-        0., 0., 1., 0., 0., 1., 0., 0., 1.,
-        0., 0., -1., 0., 0., -1., 0., 0., -1.)
 
 
-def test_wuwa_preserves_custom_interleaved_normal_direction(tmp_path):
-    groups = _parse_groups(tmp_path, INTERLEAVED_INI)
-    normal = (0.8, -0.3, 0.4)
-    length = math.sqrt(sum(value * value for value in normal))
-    expected = tuple(value / length for value in normal)
-    position = bytearray()
-    for point in ((0., 0., 0.), (1., 0., 0.), (0., 1., 0.)):
-        position.extend(struct.pack("<3f3f4f", *point, *normal,
-                                    1., 0., 0., 1.))
-    _write(tmp_path, "position.buf", position)
-    _write(tmp_path, "texcoord.buf", b"\0" * 60)
-    _write(tmp_path, "component01.ib", struct.pack("<3I", 0, 2, 1))
-
-    meshes, geometry = _build(groups, tmp_path, game_profile="wuwa")
-    entry = next(iter(meshes.values()))
-    assert _indices(geometry, entry["idx"]) == (0, 1, 2)
-    actual = _values(geometry, entry["normal"])
-    assert all(math.isclose(actual[index], expected[index % 3],
-                            rel_tol=1e-6, abs_tol=1e-6)
-               for index in range(len(actual)))
 
 
-def test_wuwa_winding_applies_without_authored_normals(tmp_path):
-    text = PACKED_INI.replace("vb1 = ResourceVector", "vb1 = ResourceColor")
-    text = text.replace(
-        "[ResourceVector]\nfilename = vector.buf\nstride = 8\n"
-        "format = DXGI_FORMAT_R8G8B8A8_SNORM",
-        "[ResourceColor]\nfilename = color.buf\nstride = 8\n"
-        "format = DXGI_FORMAT_R8G8B8A8_UNORM")
-    groups = _parse_groups(tmp_path, text)
-    points = [(0., 0., 0.), (1., 0., 0.), (0., 1., 0.)] * 2
-    _write(tmp_path, "position.buf", b"".join(
-        struct.pack("<3f", *point) for point in points[:3]))
-    _write(tmp_path, "texcoord.buf", b"\0" * 60)
-    _write(tmp_path, "component01.ib", struct.pack("<3I", 0, 2, 1))
-    _write(tmp_path, "color.buf", b"\0" * 24)
-
-    meshes, geometry = _build(groups, tmp_path, game_profile="wuwa")
-    entry = next(iter(meshes.values()))
-    assert _indices(geometry, entry["idx"]) == (0, 1, 2)
-    assert "normal" not in entry
 
 
-def test_geometry_conventions_are_conservative_for_unknown_games():
-    assert geometry_convention_for("wuwa").reverse_winding
-    assert not geometry_convention_for("unknown").reverse_winding
 
 
 def test_unrelated_vb1_layout_is_not_treated_as_authored_normals(tmp_path):

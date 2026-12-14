@@ -7,7 +7,7 @@ Shared rules: [game-extract.md](game-extract.md). ZZMI mod palette proof is in
 ## Reader and index
 
 - A separate minimal native reader built from pinned original AnimeStudio source,
-  its rebuilt ZZZ V2 ACL decoder and WuWa's pinned Oodle decoder; no GUI, forks,
+  its rebuilt ZZZ V2 ACL decoder and the pinned Oodle decoder; no GUI, forks,
   media exporters or updater.
 - Index complete local block metadata keyed by runtime plus archive names, sizes
   and mtimes. Keep block path, bundle offset, internal CAB, file ordinal and PathID

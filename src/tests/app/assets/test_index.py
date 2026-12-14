@@ -10,7 +10,6 @@ from app.settings import paths as paths
 from app.bridge.api import ModViewerAPI
 from app.assets.index import (
     AssetIndexError,
-    IndividualAssetError,
     NoValidAssetsError,
     build_index,
     index_path,
@@ -19,7 +18,7 @@ from app.assets.index import (
     lookup_geometry,
     normalize_geometry_hash,
 )
-from tests.support.asset_data import gimi_asset_root, wwmi_asset_root, write_json
+from tests.support.asset_data import gimi_asset_root, write_json
 
 
 def _config(tmp_path, asset_entries=None):
@@ -328,98 +327,14 @@ def test_hash_index_rejects_arbitrary_nested_collection(tmp_path):
         build_index("GIMI", str(root))
 
 
-def test_wwmi_index_reads_metadata_and_records_detail_path(tmp_path):
-    root = wwmi_asset_root(tmp_path)
-
-    index = build_index("WWMI", str(root))
-
-    geometry = index["assets"][0]["geometry"][0]
-    assert geometry["hash"] == "abcdef12"
-    assert geometry["ranges"] == [
-        {"firstIndex": 0, "indexCount": 12, "componentOrdinal": 0},
-        {"firstIndex": 12, "indexCount": 8, "componentOrdinal": 1},
-    ]
-    assert geometry["detailMetadata"] == "Asset01/TextureUsage.json"
 
 
-def test_wwmi_accepts_known_category_and_rejects_arbitrary_nested_root(
-        tmp_path):
-    root = tmp_path / "full-wwmi"
-    asset01 = root / "PlayerCharacterData" / "Asset01"
-    asset01.mkdir(parents=True)
-    write_json(asset01 / "Metadata.json", {
-        "vb0_hash": "abcdef12", "components": [{"index_offset": 0}]})
-    assert build_index("WWMI", str(root))["stats"]["assetCount"] == 1
-
-    invalid = tmp_path / "wwmi-collection" / "UnrecognizedGroup" / "Asset01"
-    invalid.mkdir(parents=True)
-    write_json(invalid / "Metadata.json", {"vb0_hash": "abcdef12"})
-    with pytest.raises(NoValidAssetsError, match="No valid assets"):
-        build_index("WWMI", str(invalid.parents[1]))
 
 
-def test_index_retains_mesh_identity_labels(tmp_path):
-    gimi_root = tmp_path / "labeled-gimi" / "PlayerCharacterData"
-    gimi_root.mkdir(parents=True)
-    write_json(gimi_root / "Asset01" / "hash.json", [
-        {"ib": "a1a1a1a1", "component_name": "Body",
-         "object_indexes": [0, 12],
-         "object_classifications": ["body", "hair"]},
-    ])
-    gimi = build_index("GIMI", str(gimi_root.parent))
-    geometry = gimi["assets"][0]["geometry"][0]
-    assert geometry["componentName"] == "Body"
-    assert geometry["ranges"] == [
-        {"firstIndex": 0, "indexCount": None, "classification": "body"},
-        {"firstIndex": 12, "indexCount": None, "classification": "hair"},
-    ]
-
-    wwmi_root = tmp_path / "labeled-wwmi"
-    asset01 = wwmi_root / "Asset01"
-    asset01.mkdir(parents=True)
-    write_json(asset01 / "Metadata.json", {
-        "vb0_hash": "abcdef12", "components": [
-            {"index_offset": 0, "name": "Body"},
-            {"index_offset": 10},
-        ]})
-    wwmi = build_index("WWMI", str(wwmi_root))
-    ranges = wwmi["assets"][0]["geometry"][0]["ranges"]
-    assert ranges == [
-        {"firstIndex": 0, "indexCount": None,
-         "classification": "Body", "componentOrdinal": 0},
-        {"firstIndex": 10, "indexCount": None, "componentOrdinal": 1},
-    ]
 
 
-def test_wwmi_object_layout_is_supported(tmp_path):
-    root = tmp_path / "wwmi-objects"
-    object_dir = root / "Asset01" / "a1a1a1a1"
-    object_dir.mkdir(parents=True)
-    write_json(object_dir / "Metadata.json", {
-        "vb0_hash": "A1A1A1A1",
-        "components": [{"index_offset": 4, "index_count": 20}],
-    })
-
-    index = build_index("WWMI", str(root))
-
-    assert index["assets"][0]["path"] == "Asset01"
-    assert index["assets"][0]["geometry"][0]["metadata"] == \
-        "Asset01/a1a1a1a1/Metadata.json"
 
 
-@pytest.mark.parametrize("asset_type, filename, payload", [
-    ("GIMI", "hash.json", [{"ib": "a1a1a1a1", "object_indexes": [0]}]),
-    ("WWMI", "Metadata.json", {
-        "vb0_hash": "a1a1a1a1", "components": [{"index_offset": 0}]}),
-])
-def test_individual_asset01_folder_gets_specific_error(
-        tmp_path, asset_type, filename, payload):
-    selected = tmp_path / "Asset01"
-    selected.mkdir()
-    write_json(selected / filename, payload)
-
-    with pytest.raises(IndividualAssetError, match="individual character asset"):
-        build_index(asset_type, str(selected))
 
 
 def test_index_builder_does_not_open_heavy_asset_files(tmp_path, monkeypatch):

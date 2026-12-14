@@ -1,7 +1,6 @@
 # Game-folder extraction (shared rules)
 
 Rules every game backend follows. Per-game proof lives in
-[game-extract-wuwa.md](game-extract-wuwa.md),
 [game-extract-zzz.md](game-extract-zzz.md) and
 [game-extract-gimi.md](game-extract-gimi.md).
 
@@ -13,9 +12,8 @@ Rules every game backend follows. Per-game proof lives in
 - Pin and verify the native runtime and run it with argument arrays and hidden
   consoles. Helpers are built from pinned parser revisions with locked build
   dependencies and verified runtime file hashes; never download executable code,
-  keys or updates at runtime or silently pick a newer parser. WuWa AES keys are
-  checksum-pinned at build time and verified with the runtime manifest; a game
-  update may need a new viewer build.
+  keys or updates at runtime or silently pick a newer parser. A game update may
+  need a new viewer build.
 - Expose only the narrow commands each backend needs. One mounted provider per job;
   export only into private staging and terminate the helper before staging cleanup
   on completion, failure or cancellation. Monitor the work directory before
@@ -25,10 +23,8 @@ Rules every game backend follows. Per-game proof lives in
 - A package imported by another (a clip's Skeleton) must resolve to the same copy as a path lookup:
   the helper points every IoStore package id at the copy its path resolves to (the archive read
   last, so live patches win). Otherwise a clip decodes against a base copy of a since-extended
-  Skeleton and its tracks land on the wrong bones (NTE `PatchPaks`).
+  Skeleton and its tracks land on the wrong bones.
 - Never publish private configuration, keys or native logs.
-- NTE is the one exception to pinned keys: its AES key is user-supplied and stored only in local
-  config (see [game-extract-nte.md](game-extract-nte.md)).
 
 ## Settings and backends
 
@@ -44,27 +40,15 @@ Rules every game backend follows. Per-game proof lives in
 - Adapters own validation, native clients, indexing and package building; the
   shared bridge owns authorization, jobs and atomic installation.
 - Genshin and ZZZ share the Unity pipeline (`unity_*` modules); `zzz_*`/`gi_*` hold only game-specific layout, index rules and proofs.
-- Unreal games (WuWa, NTE) reuse an original's clips for a skin whose mesh declares the original's Skeleton: its folder
-  differs from the mesh's (`skin_reuse.borrows`). Such a skin installs its rig, morph targets and a pointer to the
-  extracted original of the same Asset Folder (`skin_reuse.indexed_assets`), as in [game-extract-nte.md](game-extract-nte.md);
-  the original must be extracted first and its own clips, ribbon layers and props are not converted: the catalog plays them in place,
-  its animated props included (tracks re-keyed to the shared clip ids, sockets through the bone mapping; a prop whose socket does not
-  map or moved, and every rigid prop, is left out), read from the original's folder (`animations._original_props`).
-- A WuWa outfit with a Skeleton of its own keeps its own clips, and when none of the character-level `CommonAnim` clips is
-  on its Skeleton (all sit on one other Skeleton) it also shares the extracted original's (`original` pointer, report
-  `shared_from`; the original must exist, else the build refuses). Bones map by proof (`bone_mapping`: name, parent, rest),
-  never the bones a clip's `reference_layer` names (the original's chain motion): they hold the rig's rest, and the skin's
-  own `Rib_<clip>` layers are baked against the original's clips (`shared_layers.extract(original=...)`) and keyed by the
-  library `fingerprint`. A skin that lacks the original's whole body is refused.
 
 ## Reading game files for analysis
 
 - Probing a game's files (finding packages or objects, reading a clip, controller or export) uses the
   built helpers through the local, gitignored `mod-analysis/` folder when it exists: read its `README.md`
-  first, then run `gf.py` (bounded `ls`/`find`/`props` for WuWa and NTE, `idx`/`scan`/`read` for Genshin and ZZZ).
+  first, then run `gf.py` (bounded `idx`/`scan`/`read` for Genshin and ZZZ).
   Do not write a scratch helper or dump a whole export into context; start from outlines and greps.
 - When a probe needs something `gf.py` lacks, extend it and its README there instead of working around it.
-  Keys, folders and mappings come from the local app config at run time and never go into the folder's files.
+  Keys and folders come from the local app config at run time and never go into the folder's files.
 - The folder is a local aid: a fresh checkout lacks it. Findings that outlast a probe belong in these
   area files or memory, not in `mod-analysis/`.
 
@@ -106,8 +90,8 @@ Rules every game backend follows. Per-game proof lives in
   `mods.enrichment.apply_asset_opacity`); partial or unbound draws stay opaque. The mask is a channel of
   the draw's own resolved texture, so a mod's light map (hash, `ps-tN` or RabbitFX) is its mask.
 - Material facts come from `game_extract/materials.py` (blend family through the parent chain,
-  scalar from the instance). NTE writes the file with its Asset; WuWa and Genshin rig extraction
-  write it as an optional sidecar installed with the others and kept when a run writes none. A failed
+  scalar from the instance). Genshin rig extraction
+  writes it as an optional sidecar installed with the others and kept when a run writes none. A failed
   read is reported (`opacity_error`, `unread_opacity`) and never blocks clips.
 - Genshin (`gi_opacity.py`) reads each proven component's section material through every renderer drawing
   its native mesh; copies and renderers must agree. Shader blend factors `_SrcBlendMode`/`_DstBlendMode` One/Zero

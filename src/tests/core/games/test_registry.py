@@ -13,7 +13,6 @@ from core.games.registry import (
     asset_type_for_game,
     asset_types,
     extraction_profile,
-    game_for_asset_type,
     game_profile,
     game_profiles,
     load_profiles,
@@ -30,9 +29,7 @@ from core.textures.profiles import texture_profile_for
 
 FORMAT_DIRECTORY = PROFILE_DIRECTORY.parent / "format_profiles"
 
-# The runtime-marker patterns the detector used before they moved into format files.
-OLD_WWMI_MARKER = (r"(?:required[_\\]?wwmi[_\\]?version|object[_\\]?guid|"
-                   r"\\wwmi(?:v\d+)?\\)")
+# The runtime-marker pattern the detector used before it moved into the format file.
 OLD_SRMI_MARKER = (r"(?:resource[\\/]srmi(?:v\d+)?[\\/]"
                    r"(?:positionbuffer|blendbuffer|drawbuffer)\b|"
                    r"\$\s*[\\/]?srmi(?:v\d+)?[\\/]"
@@ -78,39 +75,26 @@ filename = Meshes/ShapeKeyVertexOffset.buf
 
 
 def test_bundled_profiles_define_the_supported_games():
-    assert [profile.id for profile in game_profiles()] == [
-        "genshin", "zzz", "wuwa", "hsr", "nte"]
-    assert asset_types() == ("GIMI", "ZZMI", "WWMI", "NTE")
-    assert game_for_asset_type("WWMI") == "wuwa"
+    assert [profile.id for profile in game_profiles()] == ["genshin", "zzz", "hsr"]
+    assert asset_types() == ("GIMI", "ZZMI")
     assert asset_type_for_game("GENSHIN") == "GIMI"
     assert asset_type_for_game("hsr") is None
     assert game_profile("genshin").asset.face_alignment is True
     assert game_profile("zzz").asset.layout == "hash_components"
     assert game_profile("zzz").asset.merged_skeleton_layout is True
-    assert game_profile("wuwa").asset.layout == "component_metadata"
     assert game_profile("zzz").view.upright_rotation is True
-    assert game_profile("wuwa").view.initial_rotation_y_deg == 180.0
     assert game_profile("genshin").view.upright_rotation is False
-    assert asset_spec("WWMI").rig_rest_positions is True
     assert asset_spec("GIMI").weightless_attachment is True
     assert asset_spec("hsr") is None
     assert asset_spec("GIMI").add_fields == ("dump_folder",) and asset_spec("GIMI").folder_fields == ()
-    assert asset_spec("NTE").add_fields == ("character",)
-    assert asset_spec("NTE").folder_fields == ("game_folder", "aes_key", "mappings")
-    assert [extraction_profile(backend).asset_type for backend in ("wuwa", "zzz", "gi")] == [
-        "WWMI", "ZZMI", "GIMI"]
+    assert [extraction_profile(backend).asset_type for backend in ("zzz", "gi")] == ["ZZMI", "GIMI"]
     assert asset_spec("GIMI").capture == "gimi"
     assert asset_spec("ZZMI").capture == "zzz"
-    assert asset_spec("WWMI").capture == "wwmi"
     assert game_profile("hsr").asset is None
     assert game_profile("unknown") is None
     assert game_profile(None) is None
-    assert [fmt.id for fmt in format_profiles()] == [
-        "rabbitfx", "gimi", "zzmi", "wwmi", "srmi", "raw"]
+    assert [fmt.id for fmt in format_profiles()] == ["rabbitfx", "gimi", "zzmi", "srmi", "raw"]
     assert game_profile("zzz").formats == ("zzmi",)
-    assert format_profile("wwmi").handlers == frozenset(
-        {"merged_skeleton_program", "native_component_skeleton", "sparse_present_animation"})
-    assert [p.pattern for p in format_profile("wwmi").runtime_markers] == [OLD_WWMI_MARKER]
     assert [p.pattern for p in format_profile("srmi").runtime_markers] == [OLD_SRMI_MARKER]
 
 
@@ -401,9 +385,6 @@ def test_invalid_formats_are_rejected(tmp_path, mutate, fragment):
                                                "binding_history_palette"}), id="genshin"),
     pytest.param("zzz", "zzmi", frozenset({"compute_concat_palette", "compute_pool_skin", "compute_copy_skin",
                                            "binding_history_palette"}), id="zzz"),
-    pytest.param("wuwa", "wwmi", frozenset({"merged_skeleton_program",
-                                            "native_component_skeleton",
-                                            "sparse_present_animation"}), id="wuwa"),
     pytest.param("unknown", "unknown", HANDLER_IDS, id="nothing-detected"),
     pytest.param("unknown", "zzmi", frozenset({"compute_concat_palette", "compute_pool_skin", "compute_copy_skin",
                                                "binding_history_palette"}),
@@ -419,7 +400,6 @@ def test_enabled_handlers_follow_detected_formats(game, runtime, expected):
     pytest.param("zzz", "zzmi", {16: "gimi_f32_u32_2"}, id="zzz"),
     pytest.param("unknown", "zzmi", {16: "gimi_f32_u32_2"}, id="runtime-only"),
     pytest.param("genshin", "gimi", {}, id="genshin"),
-    pytest.param("wuwa", "wwmi", {}, id="wuwa"),
     pytest.param("unknown", "unknown", {}, id="nothing-detected"),
 ])
 def test_unformatted_blend_layouts_follow_detected_formats(game, runtime, expected):

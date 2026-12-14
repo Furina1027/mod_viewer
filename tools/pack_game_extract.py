@@ -6,7 +6,7 @@ from pathlib import Path
 import zipfile
 
 
-KINDS = ("game-extract", "zzz-extract")
+KINDS = ("zzz-extract",)
 
 
 def pack_helpers(assets, destination):

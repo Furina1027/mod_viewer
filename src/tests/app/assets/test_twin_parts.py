@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from app.assets.game_extract import twin_parts
-from app.assets.game_extract.wuwa_blueprint_props import poses
+from app.assets.game_extract.prop_library import poses
 
 
 def model(count=400, seed=3):

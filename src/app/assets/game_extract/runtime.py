@@ -1,22 +1,12 @@
-"""Bundled, pinned direct CUE4Parse helper and one bounded extraction session."""
+"""One bounded native extraction session shared by the Unity game readers."""
 
-import copy
-import hashlib
 import json
 from pathlib import Path
 from stat import S_ISREG
 import subprocess
 import time
 
-from core.games.registry import extraction_profile
-from .bundle import runtime_directory
 
-
-EXTRACTION = "wuwa"  # game-folder extraction id; also the persisted report `game`
-PARSER_COMMIT = "cb909733773daea9015a67f6955d6f2ec24d3629"
-VERSION = "direct-12-" + PARSER_COMMIT[:12]
-# Helper changes that leave discovery metadata unchanged keep existing game indexes valid.
-INDEX_VERSION = "direct-4-" + PARSER_COMMIT[:12]
 MAX_RESPONSE = 32 * 1024 * 1024
 MAX_EXPORT_BYTES = 160 * 1024 * 1024
 MAX_WORK_BYTES = 4 * 1024 ** 3
@@ -41,78 +31,7 @@ def clear_samples(work):
         file.unlink(missing_ok=True)
 
 
-def list_packages(client, kind, folder, cancel):
-    """Collect complete package searches, retaining direct entries on subdivision."""
-    check_cancelled(cancel)
-    try:
-        return client.search("", kind, folder)
-    except SearchTruncated:
-        try:
-            packages = client.search("", kind, folder, recursive=False)
-        except SearchTruncated as error:
-            raise SearchTruncated("Package discovery is incomplete: a folder exceeds the native search limit.") from error
-        for name in client.folders(folder):
-            packages += list_packages(client, kind, folder + "/" + name, cancel)
-        return packages
-
-
-def ensure_runtime(cancel, bundle=None):
-    root = Path(bundle) if bundle else runtime_directory("game-extract", cancel)
-    executable = root / "ModViewer.GameExtract.exe"
-    check_cancelled(cancel)
-    try:
-        record = json.loads((root / "runtime.json").read_text(encoding="utf-8"))
-        if record.get("version") != VERSION or record.get("parser") != PARSER_COMMIT:
-            raise ValueError("Unsupported extraction runtime version.")
-        files = record.get("files", {})
-        required = {executable.name, "CUE4Parse.dll", "CUE4Parse-Conversion.dll", "CUE4Parse-Natives.dll",
-                    "oodle-data-shared.dll", "zlib-ng2.dll", "vcruntime140.dll", "keys.json", "ModViewer.GameExtract.deps.json", "ModViewer.GameExtract.runtimeconfig.json"}
-        if not isinstance(files, dict) or not required.issubset(files) or len(files) > 2000:
-            raise ValueError("Incomplete extraction runtime manifest.")
-        for relative, digest in files.items():
-            check_cancelled(cancel)
-            file = (root / relative).resolve()
-            if not file.is_relative_to(root.resolve()) or not file.is_file():
-                raise ValueError("Unsafe or missing extraction runtime file.")
-            with file.open("rb") as stream:
-                if hashlib.file_digest(stream, "sha256").hexdigest() != digest:
-                    raise ValueError("Extraction runtime checksum verification failed.")
-    except (OSError, KeyError, TypeError, json.JSONDecodeError) as error:
-        raise ValueError("The bundled extraction helper is missing or incomplete. Rebuild it with tools/build_game_extract.py or reinstall the viewer.") from error
-    return executable
-
-
-def find_paks(game_folder):
-    requested = Path(game_folder).absolute()
-    root = requested.resolve()
-    if requested != root:
-        raise ValueError("The selected game folder changed. Choose it again through the native picker.")
-    candidates = [root / "Client" / "Content" / "Paks", root / "Content" / "Paks", root]
-    for candidate in candidates:
-        if candidate.is_dir() and candidate.resolve().is_relative_to(root):
-            archives = [p for p in candidate.iterdir() if p.suffix.lower() in (".pak", ".utoc") and p.is_file()]
-            if any(not p.resolve().is_relative_to(root) for p in archives):
-                raise ValueError("Game archives must remain inside the selected game folder.")
-            if archives:
-                return candidate
-    raise ValueError(f"Choose the {extraction_profile(EXTRACTION).label} game folder containing Client/Content/Paks, or the Paks folder itself.")
-
-
 class Client:
-    def __init__(self, executable, game_folder, work, cancel):
-        self.executable, self.work, self.cancel = Path(executable), Path(work), cancel
-        self.paks = find_paks(game_folder)
-        self.serial = 0
-        self.process = None
-
-    def command(self):
-        return [str(self.executable), "--paks", str(self.paks), "--work", str(self.work)]
-
-    def clone(self, work, cancel):
-        """Another helper process for the same validated installation, with its own work directory."""
-        other = copy.copy(self)
-        other.work, other.cancel, other.serial, other.process = Path(work), cancel, 0, None
-        return other
 
     def close(self):
         process, self.process = self.process, None
@@ -233,22 +152,6 @@ class Client:
                     self._files(item, destination)
                 files[item["path"]] = item
         return files
-
-    def texture(self, package, destination, tier):
-        """One Texture2D's stored top mip from a quality-tier archive: (file, description)."""
-        if tier not in ("HD", "UHD"):
-            raise ValueError("Unsupported game texture tier.")
-        # An absent tier fails here: a helper error would restart the helper for every texture.
-        if not (self.paks.parent / tier).is_dir():
-            raise ValueError("The game texture tier is not installed.")
-        result = self.call("export", kind="texture", path=package, outDir=str(destination), tier=tier)
-        files = self._files(result, destination)
-        texture = result.get("texture")
-        if (len(files) != 1 or not isinstance(texture, dict) or not isinstance(texture.get("format"), str)
-                or not isinstance(texture.get("srgb"), bool)
-                or any(type(texture.get(key)) is not int or not 0 < texture[key] <= 16384 for key in ("width", "height"))):
-            raise ValueError("The game texture export is incomplete.")
-        return files[0], texture
 
     @staticmethod
     def _format(kind, format):

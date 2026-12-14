@@ -109,7 +109,7 @@ def test_exactly_matched_asset_game_overrides_unknown_or_misdetected_game(tmp_pa
         return parsed.game
 
     for asset_type, game, api in (
-            ("ZZMI", "zzz", "zzmi"), ("GIMI", "genshin", "gimi"), ("WWMI", "wuwa", "unknown")):
+            ("ZZMI", "zzz", "zzmi"), ("GIMI", "genshin", "gimi")):
         detected = enrich("unknown", asset_type)
         assert (detected.game, detected.texture_api) == (game, api)
     assert enrich("unknown", None).game == "unknown"

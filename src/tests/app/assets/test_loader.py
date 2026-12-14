@@ -5,19 +5,16 @@ import math
 import os
 import shutil
 import struct
-from dataclasses import replace
 
 import pytest
 
 from app.assets import folders as asset_folders
 from app.assets import index as asset_index
-from app.assets import textures as asset_textures
 from app.settings import paths as paths
 from app.runtime import server as server
 from app.assets.index import build_index
-from app.assets.loader import (AssetLoadResult, AssetMeshPart, AssetTexture, hash_asset,
+from app.assets.loader import (hash_asset,
                                load_asset, load_asset_parts)
-from app.assets.loader.models import build_asset_fill_payload
 from app.bridge.api import ModViewerAPI
 from core.games.registry import PROFILE_DIRECTORY, use_profile_directory
 from core.geometry.component_coverage import ComponentCoverageKey
@@ -191,93 +188,8 @@ def _wwmi_triangle(folder, *, component_name="Body", vb_hash="11111111",
             b"not decoded during load")
 
 
-@pytest.mark.parametrize("asset_type,game,profile_id,normal_source", [
-    ("ZZMI", "zzz", "zzz:zzmi", "normal_map"),
-    ("GIMI", "genshin", "genshin:gimi", "normal_map"),
-    ("WWMI", "wuwa", "wuwa:wwmi", "normal_data"),
-])
-def test_asset_preview_and_fill_use_authoritative_material_profile(
-        tmp_path, asset_type, game, profile_id, normal_source):
-    part = AssetMeshPart(
-        key="part-01", label="Component01", asset_type=asset_type,
-        asset_path="Asset01", geometry_hash="12345678",
-        component_name="Component01", classification="A",
-        component_ordinal=0, first_index=0, index_count=3,
-        positions=struct.pack("<9f", 0, 0, 0, 1, 0, 0, 0, 1, 0),
-        indices=struct.pack("<3I", 0, 1, 2))
-    record = {"path": "Asset01"}
-    preview = AssetLoadResult.from_parts(
-        asset_type, str(tmp_path), record, [part],
-        geometry=GeometryBlob()).payload
-    fill = build_asset_fill_payload(
-        asset_type, str(tmp_path), record, [part], geometry=GeometryBlob())
-    for payload in (preview, fill):
-        metadata = payload["metadata"]
-        assert metadata["game"]["id"] == game
-        assert metadata["game"]["texture_api"] == asset_type.lower()
-        assert set(metadata["material_profiles"]) == {profile_id}
-        profile = metadata["material_profiles"][profile_id]
-        assert profile["game"] == game
-        assert profile["texture_api"] == metadata["game"]["texture_api"]
-        assert profile["normal_xy"] == ["r", "g"]
-        assert profile["normal_source"] == normal_source
-        mesh = next(iter(payload["meshes"].values()))
-        assert mesh["material_profile_id"] == profile_id
-        assert mesh["material_kind"] == "unknown"
-        assert mesh["asset_source"] == part.asset_source
-    assert preview["metadata"]["material_profiles"] == fill["metadata"]["material_profiles"]
-    preview_identity = next(iter(preview["meshes"].values()))["identity"]
-    assert preview_identity == next(iter(fill["meshes"].values()))["identity"]
-    assert preview_identity["source"].startswith("asset/")
-    assert preview_identity["geometry"] == {
-        "hash": "12345678", "first_index": 0, "index_count": 3}
-    assert json.loads(preview_identity["key"].removeprefix("mesh:"))[0] == 5
 
 
-@pytest.mark.parametrize("asset_type", ["GIMI", "ZZMI", "WWMI"])
-def test_asset_identity_keeps_root_and_part_provenance_across_selective_fill(
-        tmp_path, asset_type):
-    part = AssetMeshPart(
-        key="Asset01/ObjectA/part-01", label="Component01", asset_type=asset_type,
-        asset_path="Asset01", geometry_hash="12345678",
-        component_name="Component01", classification="A",
-        component_ordinal=0, first_index=0, index_count=3,
-        positions=struct.pack("<9f", 0, 0, 0, 1, 0, 0, 0, 1, 0),
-        indices=struct.pack("<3I", 0, 1, 2))
-    parts = [part, replace(part, key="Asset01/ObjectB/part-01"),
-             replace(part, key="Asset01/ObjectA/part-02", first_index=3),
-             replace(part, key="Asset01/ObjectC/part-01", geometry_hash="87654321")]
-    record = {"path": "Asset01"}
-
-    def identities(root, selected, fill=False):
-        payload = (build_asset_fill_payload(
-            asset_type, str(root), record, selected, geometry=GeometryBlob())
-            if fill else AssetLoadResult.from_parts(
-                asset_type, str(root), record, selected,
-                geometry=GeometryBlob()).payload)
-        return [entry["identity"] for entry in payload["meshes"].values()]
-
-    all_identities = identities(tmp_path, parts)
-    assert len({identity["key"] for identity in all_identities}) == len(parts)
-    assert all_identities == identities(tmp_path, list(reversed(parts)))[::-1]
-    assert identities(tmp_path, [part]) == [all_identities[0]]
-    assert identities(tmp_path, [part], fill=True) == [all_identities[0]]
-    assert identities(tmp_path / "other-root", [part])[0]["key"] != all_identities[0]["key"]
-    shared = [replace(
-        part, key=f"Asset01/Object{ordinal}/part-01",
-        metadata_path=f"Asset01/Object{ordinal}/hash.json",
-        texture_candidates=(AssetTexture(
-            None, f"texture-{ordinal}.png", f"diffuse::texture-{ordinal}.png", f"Texture{ordinal}"),))
-        for ordinal in (1, 2)]
-    for fill in (False, True):
-        payload = (build_asset_fill_payload(
-            asset_type, str(tmp_path), record, shared, geometry=GeometryBlob())
-            if fill else AssetLoadResult.from_parts(
-                asset_type, str(tmp_path), record, shared, geometry=GeometryBlob()).payload)
-        entries = list(payload["meshes"].values())
-        expected_groups = 1 if fill else 2
-        assert len({entry["source"] for entry in entries}) == expected_groups
-        assert len({entry["texture_pool_id"] for entry in entries}) == expected_groups
 
 
 def test_migoto_dump_uses_declared_semantics_and_streams_layouts(tmp_path):
@@ -765,240 +677,20 @@ def _opacity_row(blend, opacity=None, first=0, count=3, mask=None, mask_offset=N
     return row
 
 
-@pytest.mark.parametrize("sidecar, expected, invalid", [
-    (None, (None, None), False),
-    (_opacity_document(_opacity_row("translucent", 0.5)), ("translucent", 0.5), False),
-    (_opacity_document(_opacity_row("masked", 1)), ("masked", 1.0), False),
-    (_opacity_document(_opacity_row("opaque")), ("opaque", None), False),
-    # Another object folder or index range names another component.
-    (_opacity_document(_opacity_row("translucent", 0.5), key="ObjectB"), (None, None), False),
-    (_opacity_document(_opacity_row("translucent", 0.5, count=6)), (None, None), False),
-    (_opacity_document(_opacity_row("additive", 0.5)), (None, None), True),
-    (_opacity_document(_opacity_row("opaque", 1.5)), (None, None), True),
-    (_opacity_document(_opacity_row("opaque", True)), (None, None), True),
-    (_opacity_document(_opacity_row("translucent", "0.5")), (None, None), True),
-    ({"format": "mod-viewer-opacity", "version": 2, "objects": {}}, (None, None), True),
-])
-def test_wwmi_component_blend_mode_and_opacity_come_from_the_sidecar(tmp_path, sidecar, expected, invalid):
-    root = tmp_path / "assets"
-    object_dir = root / "Asset01" / "ObjectA"
-    object_dir.mkdir(parents=True)
-    # Component fields never carry blend data; only Opacity.json does.
-    _wwmi_triangle(object_dir, blend_mode="translucent", opacity=0.25)
-    if sidecar is not None:
-        _write_json(root / "Asset01" / "Opacity.json", sidecar)
-    record = {"path": "Asset01", "geometry": [{
-        "hash": "11111111", "metadata": "Asset01/ObjectA/Metadata.json",
-    }]}
-
-    result = load_asset("WWMI", str(root), record, geometry=GeometryBlob())
-
-    part = result.parts[0]
-    mesh = result.payload["meshes"][part.key]
-    assert (part.blend_mode, part.opacity) == expected
-    assert (mesh["blend_mode"], mesh["opacity"]) == expected
-    reasons = [item["reason"] for item in result.payload["metadata"]["asset"]["warnings"]]
-    assert ("opacity_invalid" in reasons) is invalid
 
 
-def test_component_depth_write_reaches_the_part_and_its_payload_entry(tmp_path):
-    root = tmp_path / "assets"
-    asset = root / "Asset01"
-    object_dir = asset / "ObjectA"
-    object_dir.mkdir(parents=True)
-    _wwmi_triangle(object_dir)
-    row = {**_opacity_row("translucent"), "depth_write": True}
-    _write_json(asset / "Opacity.json", _opacity_document(row))
-    record = {"path": "Asset01", "geometry": [{"hash": "11111111", "metadata": "Asset01/ObjectA/Metadata.json"}]}
-
-    (part,) = load_asset("WWMI", str(root), record, geometry=GeometryBlob()).parts
-
-    assert (part.blend_mode, part.depth_write) == ("translucent", True)
-    payload = load_asset("WWMI", str(root), record, geometry=GeometryBlob()).payload
-    assert payload["meshes"][part.key]["depth_write"] is True
 
 
-@pytest.mark.parametrize("source", ["light_map", "diffuse_alpha"])
-def test_wwmi_component_see_through_mask_names_a_channel_of_its_own_textures(tmp_path, source):
-    root = tmp_path / "assets"
-    asset = root / "Asset01"
-    object_dir = asset / "ObjectA"
-    object_dir.mkdir(parents=True)
-    _wwmi_triangle(object_dir)
-    _write_json(asset / "Opacity.json", _opacity_document(_opacity_row(
-        "masked", 1, mask=source, mask_offset=0, mask_width=1)))
-    record = {"path": "Asset01", "geometry": [{"hash": "11111111", "metadata": "Asset01/ObjectA/Metadata.json"}]}
-
-    result = load_asset("WWMI", str(root), record, geometry=GeometryBlob(),
-                        texture_source=lambda path, role: f"uri:{role}:{path}")
-
-    # Nothing extra is published: the cutout samples the part's own light map red channel or diffuse alpha.
-    (part,) = result.parts
-    assert part.translucent_mask == {"source": source, "offset": 0.0, "width": 1.0}
-    assert result.payload["meshes"][part.key]["translucent_mask"] == part.translucent_mask
 
 
-def test_wwmi_skips_corrupt_metadata_and_loads_valid_sibling(tmp_path):
-    root = tmp_path / "assets"
-    asset = root / "Asset01"
-    valid = asset / "ObjectA"
-    invalid = asset / "ObjectB"
-    valid.mkdir(parents=True)
-    invalid.mkdir(parents=True)
-    _wwmi_triangle(valid)
-    (invalid / "Metadata.json").write_text("{", encoding="utf-8")
-    record = {"path": "Asset01", "geometry": [
-        {"hash": "11111111", "metadata": "Asset01/ObjectA/Metadata.json"},
-        {"hash": "22222222", "metadata": "Asset01/ObjectB/Metadata.json"},
-    ]}
-
-    result = load_asset("WWMI", str(root), record, geometry=GeometryBlob())
-
-    assert len(result.parts) == 1
-    assert result.parts[0].component_name == "Body"
-    assert any(item["reason"] == "metadata_invalid"
-               and "ObjectB/Metadata.json" in item["message"]
-               for item in result.payload["metadata"]["asset"]["warnings"])
 
 
-def test_wwmi_texture_candidates_use_registered_asset_root(tmp_path):
-    root = tmp_path / "assets"
-    asset = root / "Asset01"
-    object_dir = asset / "ObjectA"
-    object_dir.mkdir(parents=True)
-    _wwmi_triangle(object_dir, image=True)
-    (object_dir / "Components-0-1 t=shared.dds").write_bytes(b"synthetic texture")
-    (object_dir / "Components-2 t=unrelated.dds").write_bytes(b"synthetic texture")
-    nested = object_dir / "Nested"
-    nested.mkdir()
-    _wwmi_triangle(nested, image=True)
-    (nested / "Components-0 t=unrelated.dds").write_bytes(b"other object")
-    record = {"path": "Asset01", "geometry": [{
-        "hash": "11111111", "metadata": "Asset01/ObjectA/Metadata.json",
-    }]}
-
-    result = load_asset("WWMI", str(root), record, geometry=GeometryBlob())
-    candidates = result.parts[0].texture_candidates
-    assert {os.path.relpath(item.path, object_dir).replace("\\", "/")
-            for item in candidates} == {
-        "Components-0 t=candidate.dds", "Components-0-1 t=shared.dds"}
-    assert result.payload["meshes"][result.parts[0].key]["tex_key"] is None
-    candidate = next(item for item in candidates
-                     if os.path.basename(item.path) == "Components-0 t=candidate.dds")
-
-    assert candidate.key == asset_textures.asset_texture_key(
-        str(root), str(object_dir / "Components-0 t=candidate.dds"),
-        "diffuse")
-    assert candidate.key != asset_textures.asset_texture_key(
-        str(object_dir), str(object_dir / "Components-0 t=candidate.dds"),
-        "diffuse")
 
 
-def test_wwmi_reverses_winding_without_rewriting_authored_normals(tmp_path):
-    root = tmp_path / "assets"
-    asset = root / "Asset01"
-    asset.mkdir(parents=True)
-    _write_json(asset / "Metadata.json", {
-        "vb0_hash": "11111111", "vertex_count": 3,
-        "components": [{"vertex_offset": 0, "vertex_count": 3,
-                         "index_offset": 300, "index_count": 3,
-                         "name": "Body"}],
-    })
-    values = [((0, 0, 0), (0, 0)), ((1, 0, 0), (1, 0)),
-              ((0, 1, 0), (0, 1))]
-    data = bytearray()
-    for position, uv in values:
-        data.extend(struct.pack("<fff", *position))
-        data.extend(struct.pack("<ff", *uv))
-        data.extend(struct.pack("<fff", 0, 0, 1))
-    _fmt(asset / "Component 0.fmt", 32, "DXGI_FORMAT_R32_UINT", [
-        ("POSITION", 0, "R32G32B32_FLOAT", 0),
-        ("TEXCOORD", 0, "R32G32_FLOAT", 12),
-        ("NORMAL", 0, "R32G32B32_FLOAT", 20),
-    ])
-    (asset / "Component 0.vb").write_bytes(data)
-    (asset / "Component 0.ib").write_bytes(
-        struct.pack("<III", 0, 2, 1))
-    (asset / "Components-0 t=candidate.dds").write_bytes(
-        b"not decoded during load")
-
-    index = build_index("WWMI", str(root))
-    result = load_asset("WWMI", str(root), index["assets"][0],
-                        geometry=GeometryBlob(),
-                        texture_source=lambda path, role: f"uri:{role}:{path}")
-    part = result.parts[0]
-    assert struct.unpack("<3I", part.indices) == (0, 1, 2)
-    assert struct.unpack("<9f", part.normals) == (0, 0, 1) * 3
-    assert part.first_index == 300
-    assert struct.unpack("<6f", part.uvs) == (0, 1, 1, 1, 0, 0)
-    assert part.texture_candidates
-    assert result.payload["meshes"][part.key]["tex_key"] is None
-    assert result.payload["textures"][part.texture_candidates[0].key].startswith(
-        "uri:diffuse:")
 
 
-def test_wwmi_decodes_variable_stride_and_packed_normals(tmp_path):
-    root = tmp_path / "assets"
-    asset = root / "Asset01"
-    asset.mkdir(parents=True)
-    _write_json(asset / "Metadata.json", {
-        "vb0_hash": "33333333",
-        "components": [{"vertex_count": 3, "index_offset": 300,
-                         "index_count": 3, "name": "ShapeKeyPart"}],
-    })
-    _fmt(asset / "Component 0.fmt", 96, "DXGI_FORMAT_R16_UINT", [
-        ("POSITION", 0, "R32G32B32_FLOAT", 0),
-        ("NORMAL", 0, "R8G8B8A8_SNORM", 16),
-        ("TEXCOORD", 0, "R16G16_FLOAT", 32),
-    ])
-    data = bytearray(3 * 96)
-    for index, position in enumerate(((0, 0, 0), (1, 0, 0), (0, 1, 0))):
-        offset = index * 96
-        struct.pack_into("<fff", data, offset, *position)
-        data[offset + 16:offset + 20] = bytes((127, 0, 0, 0))
-        struct.pack_into("<ee", data, offset + 32, 0.25, 0.20)
-    (asset / "Component 0.vb").write_bytes(data)
-    (asset / "Component 0.ib").write_bytes(struct.pack("<3H", 0, 2, 1))
-
-    index = build_index("WWMI", str(root))
-    result = load_asset("WWMI", str(root), index["assets"][0],
-                        geometry=GeometryBlob())
-    part = result.parts[0]
-
-    assert struct.unpack("<9f", part.normals) == (1, 0, 0) * 3
-    assert struct.unpack("<6f", part.uvs) == pytest.approx(
-        (0.25, 0.80) * 3, abs=1e-4)
 
 
-def test_wwmi_keeps_component_with_invalid_authored_normal_stream(tmp_path):
-    root = tmp_path / "assets"
-    asset = root / "Asset01"
-    asset.mkdir(parents=True)
-    _write_json(asset / "Metadata.json", {
-        "vb0_hash": "44444444",
-        "components": [{"vertex_count": 3, "index_offset": 0,
-                         "index_count": 3, "name": "Body"}],
-    })
-    _fmt(asset / "Component 0.fmt", 32, "DXGI_FORMAT_R16_UINT", [
-        ("POSITION", 0, "R32G32B32_FLOAT", 0),
-        ("NORMAL", 0, "R8G8B8A8_SNORM", 16),
-    ])
-    data = bytearray(3 * 32)
-    for index, position in enumerate(((0, 0, 0), (1, 0, 0), (0, 1, 0))):
-        offset = index * 32
-        struct.pack_into("<fff", data, offset, *position)
-    data[16:20] = bytes((127, 0, 0, 0))
-    data[48:52] = bytes((0, 0, 0, 127))
-    data[80:84] = bytes((0, 127, 0, 0))
-    (asset / "Component 0.vb").write_bytes(data)
-    (asset / "Component 0.ib").write_bytes(struct.pack("<3H", 0, 2, 1))
-
-    index = build_index("WWMI", str(root))
-    result = load_asset("WWMI", str(root), index["assets"][0],
-                        geometry=GeometryBlob())
-
-    assert len(result.parts) == 1
-    assert result.parts[0].normals is None
 
 
 def test_hash_asset_skips_missing_components_and_reports_warning(tmp_path):

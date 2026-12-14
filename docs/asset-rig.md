@@ -14,41 +14,16 @@ available. It does not reconstruct the game's physics simulation.
 
 All indexed Assets expose the same `Extract Rig/Animation` dialog, and each
 registered game has the same folder and index controls in Settings. Availability
-comes from the backend registry: WWMI, ZZMI and GIMI extraction and indexing are
+comes from the backend registry: ZZMI and GIMI extraction and indexing are
 available. A game without a registered adapter shows a translated availability
 message with execution disabled, while its folder can still be selected and saved.
 
-`game_extract/backends.py` is the adapter registry; `wwmi.py` implements the
-Wuthering Waves adapter using the existing pipeline, native proof, runtime and
-index modules. A new adapter supplies folder validation, a client session, index
+`game_extract/backends.py` is the adapter registry. A new adapter supplies folder
+validation, a client session, index
 operations, capture fingerprints and package building. Register it under its
 existing game kind to enable the shared controls. The bridge retains folder
 grants, cancellation, revision checks and atomic installation for every adapter.
 The backend rejects unsupported jobs even when called directly.
-
-For WWMI, the native picker authorizes an installation folder or Paks directory with a
-separate opaque grant; it does not authorize Mod or Asset browsing. The
-prefilled character name is only a fallback hint: meshes are first found by
-matching the Asset's per-component vertex and index counts against the game's
-mesh sections, then proven by native geometry.
-An individual archive is insufficient for discovering meshes and companion clips.
-
-The bundled Mod Viewer helper calls CUE4Parse directly at the fixed revision
-`cb909733773daea9015a67f6955d6f2ec24d3629`, retaining the parser previously used by
-the extractor. It has no MCP server or general-purpose tool interface. Its
-build uses checksum-pinned sources and locked dependencies, includes licenses
-and the .NET runtime, and verifies bundled file hashes before extraction.
-One private process mounts the selected installation read-only with
-`GAME_WutheringWaves` and bundled WuWa AES keys for the whole job. The build
-downloads the keys from a fixed revision, verifies their SHA-256 checksum and
-includes them in the runtime manifest. Extraction works offline and requires
-no installed .NET SDK. A game update may require a new Mod Viewer release with
-updated keys or parser support; there are no runtime downloads or key updates.
-No keys, native logs or private tool configuration are forwarded to the browser
-or written into an Asset. Process arguments use an argument list, not a shell;
-Windows processes run without opening a console window.
-See [the helper build instructions](../native/game-extract/README.md) for its
-supported operations, dependency pins and upstream limitations.
 
 A name match only discovers candidates. Adoption requires one unique native mesh
 whose component ranges, triangle-corner positions, captured UV channels and
@@ -118,8 +93,8 @@ character's synced hair/cloth layer at the body's normalized time.
 `RigExtraction.json` lists each clip's body and layer sources, omitted channel
 counts and hand/foot IK-goal errors, plus skipped states with reasons. Facial
 blend-shape curves in a state's clips play on the proven face parts, relative to
-the expression the capture shows; most gameplay states carry none and play the
-same procedural idle blink as WuWa, closing the eyes with the game's `Eye_WinkB`
+the expression the capture shows; most gameplay states carry none and play a
+procedural idle blink, closing the eyes with the game's `Eye_WinkB`
 pair. The controller's other face layers (eye, head control) are not applied. Mirrored
 states, additive adjustment layers, translation DoF, Humanoid twist distribution
 and IK passes are not converted. Rebuild the Genshin index after updating the
@@ -155,14 +130,6 @@ captured palette keep the inferred rig.
   `wwmi_u8_8`. The profile hash covers the complete Blend buffer. Changes to that
   buffer require renewed verification. Merely staying inside a palette's
   numeric range is insufficient evidence.
-- Optional `wwmi_merged_palette`: reusable stock WWMI layout, as a list of
-  `geometry_hash`, `component_ordinal` and `vg_offset` records. Declare every
-  captured component for each included geometry hash, including components a
-  mod does not draw. Counts and joint mappings come from the corresponding
-  verified `components` records. Offsets must form a contiguous palette fitting
-  1024 shared entries; ordinary R8 draws address up to 256, while verified proxy
-  programs project the larger palette to compact R8 draw palettes. This declaration is established once for the Asset, rather
-  than separately for every mod's Blend buffer.
 - Optional `humanoid_controls`: all 16 control keys mapped to distinct indices
   in `bones`: `pelvis`, `chest`, `neck`, `head`, and `left`/`right` followed by
   `Shoulder`, `Elbow`, `Hand`, `Hip`, `Knee`, `Foot`. Torso, arm and leg chains
@@ -177,60 +144,6 @@ The component maps document original geometry, while the skin binding specifies
 the namespace actually used by a mod. For example, a merged skeleton can expose
 several components' palettes to every draw. Equal numeric IDs from different
 skin sources do not establish joint identity without verified palette provenance.
-
-For generic loading, the parser must recognize the stock WWMI skeleton-merger
-template within the mod's own INI (frame-state and merge-status variants share
-one adapter). It checks the native CB inputs, RW outputs,
-merged-buffer publication, runtime CB replacement, direct Blend binding and full
-component offset/count layout. Direct component draws can have ordinary texture
-bindings, toggle guards and the supported RabbitFX pixel helper. Extra vertex
-slots do not change palette identity. A draw scope may also call a list from a
-sibling INI in the same mod (by its unique namespace, or by a unique global name
-from a sibling without a namespace) when that list's whole closure only does
-pixel work and draws: pixel/output-merger state, RabbitFX maps and parameters,
-IniParams, local variables, draws, geometry-stage shaders inside custom shader
-sections (which restore them) and, for a namespaced sibling, writes to its own
-declared resources, as skin-oil, shine or transparency-layer add-ons do. Compute,
-UAVs, vertex/index buffers and writes to qualified names are never allowed. Local overrides of external helpers, modified
-scaling, other unknown calls in the draw scope, unproven Blend bindings,
-different layouts and custom remappers cannot establish this proof.
-The proof is retained with the loaded skinning manifest, without reading INIs
-again during Weight access. Every captured component used by the shared palette
-must still pass its VB/IB fingerprints, including undrawn components.
-
-Mods without a merger keep WWMI's native per-component skeleton: each
-`match_first_index` component override draws with the palette the game bound
-for that component, so its R8 Blend IDs index that component's `bone_map`. The
-parser admits this only when the INI never runs a skeleton or Blend remapper and
-never assigns the vertex shader, `vs-cb3`/`vs-cb4`, the Blend input layout or
-the WWMI palette variables outside custom shader sections (which restore their
-state), calls nothing outside itself except WWMI core helpers, the RabbitFX
-pixel helpers, output-only 3DMigoto built-ins and the sibling pixel/draw lists
-described above, and the draw's file-backed Blend resource is never assigned or
-read other than as a `vbN` binding. Such sources use `namespace=wwmi_component` with
-a domain naming the root override's hash and index range, so equal IDs in
-different components stay distinct. The Rig resolver requires that domain to
-name the exact Asset binding and every used ID to fall inside that component's
-palette.
-
-Verified merged R8 IDs are already shared palette indices. The decoder preserves
-them directly: `vg_offset` places matrices in the merged buffer and is not added
-to those vertex IDs. Their source key carries `namespace=wwmi_merged` and a
-verified layout domain, separating them from legacy offset-decoded selections and
-other skeleton layouts. The lazy preview translates saved
-legacy selections once for exact loaded sources; saving persists the new keys.
-Unproven older streams keep their existing decoding behavior.
-
-For stock remapped draws, the adapter follows the paired BlendRemapper and
-SkeletonRemapper program, including proxy bindings, publication and cleanup.
-It reads full R16 vertex-group IDs and checks that the reverse map selects a valid
-compact slot and the forward map returns the same shared ID. Original weight
-bytes are retained. Supported programs use four/eight influences, the stock
-512-entry default or explicit 512/1024-entry maps, and R16/R32 map buffers.
-Missing, inconsistent or truncated tables produce explicit skinning errors.
-These tables are read only during Weight access through the shared resource
-sandbox. A verified proxy bypasses raw-R8 fingerprint profiles and uses the full
-Asset palette declaration.
 
 The backend adds source-scoped
 joint aliases and one shared normalized skeleton to the lazy skinning response.
@@ -252,16 +165,12 @@ python tools/convert_asset_rig.py verified-binding.json Rig.json --skin-bindings
 ```
 
 The optional skin-bindings input is a JSON list with the profile fields above.
-Without a skin profile or reusable merged-palette declaration, the sidecar stores
+Without a skin profile, the sidecar stores
 the reference skeleton but cannot authorize a mod binding. Keep game files, real model sidecars and corpus-specific profiles outside
 the repository. Use synthetic data for committed regression tests.
 
-Add `--wwmi-merged-palette verified-layout.json` for the reusable layout above.
-Compatible stock WWMI mods then use the same Asset rig automatically, even when
-their vertex counts, weights, textures or draw subsets differ. No per-mod
-fingerprint or sidecar modification is needed. Other Assets still need their own
-verified skeleton and palette. Explicit skin profiles remain available for
-independently verified pipelines outside the stock adapter.
+Other Assets still need their own verified skeleton and palette. Explicit skin
+profiles remain available for independently verified pipelines.
 
 Add `--humanoid-controls verified-controls.json` to include the optional semantic
 mapping above. These controls use the game skeleton's exact rest positions and
@@ -293,7 +202,7 @@ establish its palette namespace.
 
 ## Direct Asset weights and animation
 
-Direct WWMI Asset previews retain captured BLENDINDICES/BLENDWEIGHTS layouts
+Direct Asset previews retain captured BLENDINDICES/BLENDWEIGHTS layouts
 and the exact compact vertex order. Weight/Rig reads these streams lazily and
 verifies the matching component palette against `Rig.json` and its VB/IB hashes.
 Asset posing is temporary; selection and rig-preset saving remain mod features.
@@ -362,8 +271,7 @@ Playback loops and temporarily suspends Weight physics. Stop restores the exact
 baseline; manual posing or rig editing stops animation first. Compatible mods
 automatically use the same animation library as their verified Asset rig.
 Genshin Impact and ZZZ libraries may also list authored controller sequences (for
-example a normal attack combo), and Wuthering Waves libraries may list multi-part
-montages, in their own picker group. A sequence plays its steps with the
+example a normal attack combo) in their own picker group. A sequence plays its steps with the
 controller's crossfades and loops; it shows the current step and cannot be
 scrubbed.
 

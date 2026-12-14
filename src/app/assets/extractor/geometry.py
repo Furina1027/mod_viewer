@@ -62,10 +62,7 @@ def stream_layout(inv, name, slot, role, vertex_count=None):
     if stride <= 0:
         raise Unsupported("Vertex stride must be positive")
     elements = []
-    if role.startswith("wwmi_"):
-        from .profiles.wwmi import layout
-        elements = layout(header, raw, slot, role.removeprefix("wwmi_"))
-    elif role == "position":
+    if role == "position":
         elements = [Element("POSITION", 0, "R32G32B32_FLOAT", 0),
                     Element("NORMAL", 0, "R32G32B32_FLOAT", 12)]
         if stride == 40:
@@ -186,9 +183,7 @@ def decode_component(inv, component, context=None):
     notes = []
     declared_labels = set()
     direct = component.provenance.get("geometry_kind") == "direct"
-    attribute_skinning = component.provenance.get("geometry_kind") == "attribute_skinning"
-    roles = (("position", "normal", "blend", "texcoord") if attribute_skinning else
-             ("position", "texcoord") if direct else ("position", "blend", "texcoord"))
+    roles = (("position", "texcoord") if direct else ("position", "blend", "texcoord"))
     # Preflight every stream before reading binary payloads or expanding rows.
     # Account for scalar objects, semantic tuples, stream/merged row lists and
     # downstream triangle signatures. The budget also counts repeated decoding.
@@ -196,7 +191,7 @@ def decode_component(inv, component, context=None):
     expected_bytes = 0
     for role in roles:
         source = component.streams[role]
-        layout_role = "wwmi_" + role if attribute_skinning else "direct_position" if direct and role == "position" else role
+        layout_role = "direct_position" if direct and role == "position" else role
         layout = stream_layout(inv, source["file"], source["slot"], layout_role)
         stride, elements, _, _ = layout
         size = inv.path(source["file"]).stat().st_size
@@ -228,14 +223,14 @@ def decode_component(inv, component, context=None):
             count = n
         if not n or n != count:
             raise Unsupported(f"Inconsistent {role} vertex count: {n}, expected {count}")
-        # UV and split ATTRIBUTE headers may describe a drawn subset of a full resource.
+        # UV headers may describe a drawn subset of a full resource.
         # All byte-derived stream counts must still match the position stream.
-        complete_subset_payload = (role == "texcoord" or attribute_skinning) and 0 <= declared_count <= n
+        complete_subset_payload = role == "texcoord" and 0 <= declared_count <= n
         if first_vertex != 0 or (declared_count not in (0, n) and not complete_subset_payload):
             raise Unsupported(f"Partial vertex snapshot in {role}: first={first_vertex}, count={declared_count}, payload={n}")
         if role == "position":
             source_position = data
-            if not direct and not attribute_skinning:
+            if not direct:
                 data, morph_status, notes = reverse_morph(data, inv, component.morph, ctx, stride)
         decoded = []
         invalid_secondary_uvs = set()
@@ -267,9 +262,7 @@ def decode_component(inv, component, context=None):
             for row in decoded:
                 weights = [v for e, values in zip(elements, row) if e.semantic == "BLENDWEIGHTS" for v in values]
                 total = sum(weights)
-                if any(v < -0.00001 or v > 1.00001 for v in weights) or (
-                    abs(total - 1) > 0.02 and not (attribute_skinning and total == 0)
-                ):
+                if any(v < -0.00001 or v > 1.00001 for v in weights) or abs(total - 1) > 0.02:
                     raise Unsupported("Invalid or unsupported blend weights")
         streams[role] = decoded
         layouts.extend(elements)

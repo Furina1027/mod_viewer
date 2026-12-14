@@ -9,7 +9,7 @@ from pathlib import Path
 import shutil
 import zipfile
 
-from build_game_extract import (
+from native_build import (
     ROOT,
     dependency_notices,
     download,

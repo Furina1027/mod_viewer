@@ -5,9 +5,6 @@
   "order": 60,
   "detection": {
     "texture_api": {
-      "wwmi_settextures": 20,
-      "wwmi_resource_namespace": 12,
-      "wwmi_resource_assignment": 12,
       "srmi_runtime_marker": 20,
       "direct_ps_texture_binding": 15
     }

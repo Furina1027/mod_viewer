@@ -44,12 +44,6 @@
   geometry-hash family. An IB binding alone creates no draw.
 - Apply shapes only with complete recognized layouts; other slider-like variables
   stay controls and shape targets never leak between position buffers.
-- A WWMI sparse key whose value variable has no slider and is written only by
-  literal TextureOverride assignments is a derived shape: its writes become
-  ordered state rules (runtime-only guards are draw evidence; their else branches
-  and mixed guards are skipped) and never a menu, Present or animation control.
-  Without `cs-t6` the sparse base is the INI's single file-backed `vb0`. Draws omit
-  sparse targets that move none of their vertices.
 - Select conditional component buffers only when the draw guard proves the
   binding. Resolve supported IB branches at the authored draw, keeping an
   untouched fallback, direct/null bindings and baked animation. Runtime guards are
@@ -89,14 +83,6 @@
   canonical source-identity pool per component. Resolve each INI's references and
   replacement index independently before aggregating. Generic filenames use the
   original component name and prefer a unique most-specific match.
-- WWMI: `Components-N t=...` and WWMI Tools `c=N f=... t=... d=...` names
-  (DDS/PNG/JPEG, multi-ordinal) are the only membership evidence; hash substrings and explicit references cannot add another
-  component's candidates, and ordinals/hash evidence belong to each exact draw's
-  metadata object (siblings never share). Asset Export may assign an owned image
-  to a role in that component/range's metadata; only those authored records bypass
-  filename membership. Native TextureUsage slots stay candidate evidence; a
-  labelled diffuse hash may establish its component's slot for unambiguous
-  bindings; conflicting untracked routes stay manual.
 - A texture-map (non-diffuse) hash that several of the mod's exact Asset components
   carry (native hashes can collapse across components) cannot attribute a hash
   replacement alone: it then applies only to the component its file name proves
@@ -107,18 +93,6 @@
   authored in the draw's own override applies even to a file named for another
   component, and that file also joins the pool. Asset-side default selection from
   the group-shared pool still filters by the draw's ordinal.
-- WWMI `ps-t[Filter]` bindings resolve only on an exact component binding, by
-  replaying the XXMI runtime (`core.textures.dhash`): dHash of each primary-pass
-  Metadata row's DDS (box-reduced to the 256 mip, SRV sRGB decoded), `match_format`
-  equal to the file format, Hamming <= `floor((1-confidence)*64)`, best distance
-  wins and ties bind every tied slot. The winner becomes ordinary slot evidence
-  carrying that row's hash; no qualifying row leaves the binding unresolved.
-  Captured Assets keep only mip 0, so hashes are close, not exact; never widen
-  the runtime limit to accept a near miss.
-- The slot-proven WWMI diffuse is the primary-pass row (`TextureSlotNN`) carrying
-  the Diffuse role in the Asset Metadata row; its slot is the row's permanent label.
-  Variant and extra rows never prove a slot. TextureUsage mixes every pass and
-  never decides a slot; it stays diagnostics and candidate hashes.
 - Filename associations give choices, never roles. Selection (semantic, slot,
   conditional) runs once per draw in authored order, keeping no-mod-diffuse Asset
   eligibility and game-specific normal transport. Asset defaults pick unique files

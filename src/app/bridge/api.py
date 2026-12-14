@@ -34,7 +34,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 # Wire names of the settings `set_game_settings` accepts, mapped to the profile settings fields.
-_GAME_SETTING_FIELDS = {"defaultAnimation": "default_animation", "aesKey": "aes_key", "mappingsToken": "mappings"}
+_GAME_SETTING_FIELDS = {"defaultAnimation": "default_animation"}
 
 
 class ModViewerAPI:
@@ -178,14 +178,8 @@ class ModViewerAPI:
         except (OSError, ValueError) as error:
             return {"error": str(error)}
 
-    def select_game_mappings(self, kind):
-        try:
-            return self._rig_extraction.pick_mappings(self._window, kind)
-        except (OSError, ValueError) as error:
-            return {"error": str(error)}
-
     def get_game_source(self, kind):
-        """Grants for this game's saved folder and mappings, with the saved AES key."""
+        """Grant for this game's saved folder."""
         try:
             return self._rig_extraction.saved_source(kind)
         except (OSError, ValueError) as error:
@@ -245,8 +239,7 @@ class ModViewerAPI:
     def set_game_settings(self, kind, values):
         """Save the settings the game profile lists, atomically; returns the default animations.
 
-        ``defaultAnimation`` and ``aesKey`` clear when blank; ``mappingsToken`` is a native-picker grant
-        (``None`` clears). Settings the profile does not list are rejected."""
+        ``defaultAnimation`` clears when blank. Settings the profile does not list are rejected."""
         try:
             spec = asset_spec(kind)
             if spec is None or not isinstance(values, dict) or not set(values) <= set(_GAME_SETTING_FIELDS):
@@ -254,9 +247,6 @@ class ModViewerAPI:
             if any(_GAME_SETTING_FIELDS[name] not in spec.settings_fields for name in values):
                 raise ValueError("This game does not have that setting.")
             changes = {_GAME_SETTING_FIELDS[name]: value for name, value in values.items()}
-            token = changes.get("mappings")
-            if token is not None:
-                changes["mappings"] = self._rig_extraction.mappings_path(kind, token)
             return {"value": game_folders.save_game_settings(kind, **changes)}
         except (OSError, ValueError) as error:
             return {"error": str(error)}

@@ -9,7 +9,7 @@ import pytest
 from app.assets.animations import read_clip
 from app.assets.game_extract import gi_pipeline, unity_index
 from app.assets.game_extract.pipeline import rest_worlds
-from app.assets.game_extract.wuwa_blueprint_props import poses
+from app.assets.game_extract.prop_library import poses
 
 FRAMES = 6
 SHAPE = [[300, 900]]

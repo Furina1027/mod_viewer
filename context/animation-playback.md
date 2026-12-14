@@ -32,7 +32,7 @@ and props as the viewer plays them. How each game produces them is in the
   positions within 1e-4, independent of bone count; keep the mod's rest shape,
   winding/V conversions and verified palette; reject ambiguous UV assignments
   (new UVs stay unmapped). One bounded reference decode per component; morph inputs
-  only for WWMI/ZZMI. No matching during playback.
+  only for ZZMI. No matching during playback.
 - Apply morphs before skinning, upload only weights and restore the baseline on
   release. Skinning is TSL with each mesh's exact palette and all influences,
   uploading bone transforms (not vertices) each frame. Affine normals use each
@@ -113,7 +113,7 @@ and props as the viewer plays them. How each game produces them is in the
   descendants are skinned). A clip's `secondary_bones` = runtime minus its keys;
   `secondary-motion.js` simulates exactly those, rewriting only their local
   rotations. Never select by name; libraries without this evidence get none.
-- A manifest's `physics_bones` (the game's own chains, see game-extract-nte.md) replaces runtime
+- A manifest's `physics_bones` (the game's own chains) replaces runtime
   bones for its clips and an original's clips on a skin, and they simulate even where a clip keys them.
   Valid `physics_settings` reach clips as `secondary_chains`; a particle (aimed child or leaf `tip`)
   with settings runs the game's chain update in the rig top bone's frame: Verlet motion kept by
@@ -155,40 +155,6 @@ and props as the viewer plays them. How each game produces them is in the
   step whenever entered, starts at the origin facing forward. Seeking replays the
   carry from the origin through resident steps only, else starts the seeked step
   at the origin. Clips without a track keep their placement.
-
-## Shared animation libraries (WWMI)
-
-- Stored once per WWMI Asset Folder root in
-  `SharedAnimation/<BodyType>-<Set>-<skeleton-package-hash>/`
-  (`app/assets/shared_animations.py`), never inside an Asset; indexing ignores it.
-  Each holds one `Role/<BodyType>/BaseAnim*` set on one source skeleton: manifest
-  (skeleton, fingerprint, label, per-clip keyed bones) and v1 TQ clips in
-  source-skeleton space, never duplicated per character.
-- Listed after the Asset's own clips as `<label> / <clip>` for every rig that proves
-  them, mapped onto the rig in memory. A source bone maps only when the rig has its
-  name, its parent maps to the rig bone's parent (roots to roots) and reference
-  rotation, translation and scale agree; name-only matches and everything below
-  stay unmapped. Structural bones are the root plus keyed bones with a keyed child.
-  A library applies only when the structural chain keyed by more than half its
-  clips maps; a clip only when its own chain maps. Unmapped bones hold rest.
-- Shared clips carry no morphs or root motion (source morph weights are skipped, a root-motion
-  clip is refused; a skin's original clips instead apply the skin's own extracted morph targets),
-  may use the library blink and report only mapped keyed bones. Invalid libraries are skipped independently; discovery
-  validates manifests without per-clip checks; loads keep bounded contained reads.
-- Every compatible set is listed (which one a character uses is unreadable gameplay
-  configuration); overlapping clip names stay distinct per set. Entries carry
-  `shared: true` and appear in their own Shared group (playback picker also has a
-  Shared filter); Previous/Next stay within it.
-- Character extraction bakes the character's ribbon layers for shared clips:
-  `<skin>/RibbonAnim*/Rib_<sequence>` pairs with every proven shared clip of that
-  sequence name with identical frame count and duration (two matching layers pair
-  with none). Store only tracks outside the clip's mapped joints under
-  `Animation/SharedLayers/` (content-addressed TQ rows), listed as `shared_layers`
-  with deduplicated `shared_layer_masks` and the library fingerprint; a layer
-  applies only to that exact library build. The shared-clip secondary pool is
-  `layer_bones` plus `runtime_bones` minus mapped joints; a clip's
-  `secondary_bones` are that pool minus its mapped keys and baked layer. Asset clips
-  keep `runtime_bones` minus keys.
 
 ## Props (all games)
 

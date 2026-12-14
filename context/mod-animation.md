@@ -1,7 +1,7 @@
 # Mod animation reconstruction
 
-Covers INI-driven animation in mods: baked clocks, GIMI compute animation and
-WWMI sparse shape animation. Game-clip playback lives in
+Covers INI-driven animation in mods: baked clocks and GIMI compute animation.
+Game-clip playback lives in
 [animation-playback.md](animation-playback.md).
 
 - These are conservative reconstructions, not a general INI or shader
@@ -12,8 +12,7 @@ WWMI sparse shape animation. Game-clip playback lives in
   validated parent bindings and rebind the same verified base; replacing the base
   or resetting the output UAV is unsupported. Partial shape targets animate only
   vertices present in base, target and dispatch; omit passes with no drawn
-  vertices. WWMI sparse tracks must match the narrow Present/two-pass shader
-  contract and exact shape-buffer layout. An authored plain slider with an external
+  vertices. An authored plain slider with an external
   phase stays a slider; synthetic sinusoidal or program-assigned phases are tracks.
 
 ## Baked tracks
@@ -45,8 +44,8 @@ WWMI sparse shape animation. Game-clip playback lives in
   inputs and state rules the shared derived dependency model. Tracks of one
   program share state but keep independent outputs; visibility and control changes
   wake tracks instead of rebuilding meshes.
-- Deform stable position/normal buffers from an immutable baseline. Sparse WWMI
-  output overlays shape/rest state; disabled passes freeze without erasing others.
+- Deform stable position/normal buffers from an immutable baseline. Disabled
+  passes freeze without erasing others.
   Rig/Physics suspends animation ownership; release restores geometry and bounds.
   Advance time at render cadence but apply compute geometry at most 60 Hz. Use TSL
   compute on shared GPU vertex buffers for shapes and dual-quaternion skinning; CPU

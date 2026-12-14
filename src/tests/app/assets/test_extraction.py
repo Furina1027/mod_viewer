@@ -8,8 +8,7 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from app.assets import extraction, folders, index, loader
-from core.games.registry import asset_spec
+from app.assets import extraction, index, loader
 from app.assets.extractor.core import Cancelled, Context, Unsupported
 from app.assets.extractor.budget import CaptureBudget, ResourceLimit
 from app.assets.extractor.capture import Inventory, parse_log
@@ -240,62 +239,6 @@ def test_texture_lookup_retains_log_only_snapshots_and_dynamic_alternates(tmp_pa
         assert inv.find("000002", "ib", "44444444", ".txt") == next(dump.glob("000002-ib=*.txt")).name
 
 
-@pytest.mark.parametrize("asset_type", ["GIMI", "ZZMI", "WWMI"])
-def test_draw_texture_candidates_use_verified_bindings_without_inventing_roles(tmp_path, monkeypatch, asset_type):
-    dump = make_capture(tmp_path)
-    log = dump / "log.txt"
-    text = log.read_text()
-    expected = set()
-    for call, count in (("000002", 9), ("000003", 20)):
-        bindings = []
-        for slot in range(count):
-            identity = f"{int(call) * 64 + slot:08x}"
-            contaminated = call == "000003" and slot == 18
-            name = f"{call}-ps-t{slot}=" + ("!S!=" if contaminated else "") + identity + ".png"
-            Image.new("RGBA", (4 if slot == 3 else 16, 4 if slot == 3 else 16),
-                      (slot * 10, int(call) * 20, 100, 255)).save(dump / name)
-            bound_hash = "eeeeeeee" if call == "000003" and slot == 19 else identity
-            bindings.append(f"       {slot}: resource=0x{int(call) * 64 + slot:x}0 hash={bound_hash}\n")
-            expected.add((call, slot, identity))
-        shader = ("c" if call == "000002" else "d") * 16
-        setup = (f"{call} PSSetShader(pPixelShader:0x90) hash={shader}\n"
-                 f"{call} PSSetShaderResources(StartSlot:0, NumViews:20)\n" + "".join(bindings))
-        text = text.replace(call + " DrawIndexed", setup + call + " DrawIndexed")
-        Image.new("RGB", (16, 16)).save(dump / f"{call}-o0=aaaaaaaa.png")
-    Image.new("RGB", (16, 16)).save(dump / "000099-ps-t0=ffffffff.png")
-    log.write_text(text)
-    monkeypatch.setattr("app.assets.extractor.textures._captured_roles", lambda *_args: ({}, 0))
-    monkeypatch.setattr("app.assets.extractor.pixel_roles.apply_fallback", lambda *_args: None)
-    analysis = analyze(dump, capture_family=asset_spec(asset_type).capture)
-    component, = analysis.components
-    part, = component.parts
-    assert part.draws == ["000002", "000003"]
-    assert {(t["draw"], t["slot"], t["hash"]) for t in part.textures} == expected
-    chosen = [t for t in part.textures if t["captured_pass"]]
-    assert len(chosen) == 9 and all(t["draw"] == "000002" for t in chosen)
-    assert all(t["role"].startswith("TextureSlot") for t in part.textures)
-    assert next(t for t in chosen if t["slot"] == 3)["auxiliary"]
-    candidates = [t for t in part.textures if t["captured_pass"] or t["binding_verified"]]
-    assert len(candidates) == 27
-    assert all(t["binding_verified"] == (not t["contaminated"] and t["resource"]["hash"] == t["hash"])
-               for t in part.textures)
-    report = export(extract(analysis, Selection("Sample")), tmp_path / "exports", options=ExportOptions(asset_type=asset_type))
-    asset = Path(report.output)
-    marker = "Metadata.json" if asset_type == "WWMI" else "hash.json"
-    document = json.loads((asset / "11111111" / marker).read_text())
-    rows = document["components"][0]["texture_hashes"][0]
-    assert len(rows) == report.texture_files == 27
-    assert {item[2] for item in rows} == {t["hash"] for t in candidates}
-    details = json.loads(Path(report.report_path).read_text())
-    recorded = details["analysis"]["components"][0]["parts"][0]["textures"]
-    assert {(t["draw"], t["slot"], t["hash"]) for t in recorded} == expected
-    assert all(t["resource"] and t["shader"] and t["vertex_shader"] for t in recorded)
-    record, = index.build_index(asset_type, str(asset.parent))["assets"]
-    loaded, = loader.load_asset_parts(asset_type, str(asset.parent), record).parts
-    assert not loaded.textures
-    assert len(loaded.texture_candidates) == 27
-    assert {digest(Path(t.path)) for t in loaded.texture_candidates} == {t["sha256"] for t in candidates}
-    assert {t["hash"] for t in details["outputs"][0]["textures"]} == {t["hash"] for t in candidates}
 
 
 @pytest.mark.parametrize("role,declared,first,trim,expected", [
@@ -578,48 +521,6 @@ def test_direct_mesh_export_keeps_coordinates_and_nested_metadata(tmp_path):
     assert not (Path(standalone.output) / "Face").exists()
 
 
-@pytest.mark.parametrize("asset_type", ["ZZMI", "WWMI"])
-def test_unproven_direct_geometry_is_reported_but_requires_explicit_selection(library, monkeypatch, asset_type):
-    root, dump = library
-    add_direct_mesh(dump)
-    log = dump / "log.txt"
-    monkeypatch.setattr(folders, "load_registry", lambda: [
-        {"type": asset_type, "path": folders.normalize_path(root)}])
-    analysis = analyze(dump, capture_family=asset_spec(asset_type).capture)
-    skinned, direct = analysis.components
-    assert direct.status == "included" and direct.vertex_count == 4
-    assert direct.unproven_direct and direct.requires_review and not direct.default_included
-    assert "membership is unproven" in direct.reason
-    package = extract(analysis)
-    assert [m.component.id for m in package.meshes] == [skinned.id]
-    assert not package.partial
-    report = export(package, root / "exports")
-    details = json.loads(Path(report.report_path).read_text(encoding="utf-8"))
-    assert not report.partial and report.skipped == 0 and report.unproven_candidates == 1
-    assert details["report"]["skipped"] == 0 and details["report"]["unproven_candidates"] == 1
-    candidate, = [c for c in details["analysis"]["components"] if c["id"] == direct.id]
-    assert candidate["streams"] == direct.streams and candidate["parts"][0]["count"] == 3
-    assert direct.id not in {c["id"] for c in details["components"]}
-    explicit = extract(analysis, Selection("Reviewed", [direct.id]))
-    assert not explicit.partial
-    assert explicit.skipped == explicit.unproven_candidates == 0
-    assert [v[0] for v in explicit.meshes[0].vertices] == [(i, 2, -1) for i in range(4)]
-    saved = extraction.extract_asset(str(root), "Asset_001", str(dump))
-    assert saved["extraction"] == {
-        "components": 1, "parts": 1, "partial": False, "skipped": 0, "unproven_candidates": 1}
-    # An unsupported group still warns, without counting the unproven direct mesh twice.
-    with log.open("a", encoding="utf-8") as stream:
-        stream.write("""000006 IASetVertexBuffers(StartSlot:0, NumBuffers:1)
-       0: resource=0x90 hash=aaaa0001
-000006 IASetIndexBuffer(pIndexBuffer:0xa0, Format:57, Offset:0) hash=aaaa0002
-000006 DrawIndexed(IndexCount:3, StartIndexLocation:0, BaseVertexLocation:0)
-""")
-    updated = extraction.extract_asset(str(root), "Asset_001", str(dump), saved["path"])
-    assert updated["extraction"] == {
-        "components": 1, "parts": 1, "partial": True, "skipped": 1, "unproven_candidates": 1}
-    installed = json.loads((Path(updated["path"]) / "extraction_report.json").read_text(encoding="utf-8"))
-    assert installed["report"]["partial"]
-    assert installed["report"]["skipped"] == installed["report"]["unproven_candidates"] == 1
 
 
 @pytest.mark.parametrize("count,first,merged", [(3, 0, True), (5, 0, False), (3, 1, False)])
@@ -920,76 +821,6 @@ def test_hashless_texture_cannot_borrow_an_unproven_identity(tmp_path, evidence)
         export(extract(analysis, Selection("Sample")), tmp_path / "exports")
 
 
-@pytest.mark.parametrize("asset_type", ["ZZMI", "GIMI", "WWMI"])
-def test_extract_update_and_rename_replace_entire_asset(library, monkeypatch, asset_type):
-    root, dump = library
-    monkeypatch.setattr(folders, "load_registry", lambda: [
-        {"type": asset_type, "path": folders.normalize_path(root)}])
-    log = dump / "log.txt"
-    with log.open("a", encoding="utf-8") as stream:
-        stream.write("""000004 IASetVertexBuffers(StartSlot:0, NumBuffers:1)
-       0: resource=0x60 hash=77777777
-000004 IASetIndexBuffer(pIndexBuffer:0x70, Format:57, Offset:0) hash=88888888
-000004 DrawIndexed(IndexCount:6, StartIndexLocation:0, BaseVertexLocation:0)
-""")
-    Image.new("RGBA", (16, 16), (80, 120, 160, 255)).save(
-        dump / "000002-ps-t0=66666666.png")
-    dump_before = {p.name: p.read_bytes() for p in dump.iterdir() if p.is_file()}
-    access = FolderAccess()
-    events = []
-    bridge = AssetFolderRegistry(access, on_changed=lambda: events.append(True))
-    access.remember_asset_picker_selection(str(dump))
-    result = bridge.extract_asset(str(root), "Asset_001", str(dump))
-    assert "error" not in result
-    assert result["extraction"] == {
-        "components": 1, "parts": 1, "partial": True, "skipped": 1, "unproven_candidates": 0}
-    assert result["warnings"] == []
-    asset = Path(result["path"])
-    metadata_name = "Metadata.json" if asset_type == "WWMI" else "hash.json"
-    def installed_report(folder):
-        filename = folder / "extraction_report.json"
-        details = json.loads(filename.read_text(encoding="utf-8"))
-        assert details["report"]["output"] == "."
-        assert details["report"]["report_path"] == filename.name
-        assert "dump" not in details["analysis"]
-        assert str(dump.parent) not in filename.read_text(encoding="utf-8").replace("\\\\", "\\")
-        assert details["outputs"]
-        return details
-    original_report = installed_report(asset)
-    original_report["previous_report_marker"] = True
-    (asset / "extraction_report.json").write_text(json.dumps(original_report), encoding="utf-8")
-    assert list(asset.rglob(metadata_name))
-    assert result["folders"][0]["index"]["assetCount"] == 1
-    current = index.load_index(asset_type, str(root))
-    assert current["stats"]["skippedCount"] == 0
-    record = index.find_asset_by_path(current, "Asset_001")
-    assert record is not None
-    # Read the generated geometry using the viewer's real asset loader.
-    loaded = loader.load_asset(asset_type, str(root), record, geometry=GeometryBlob())
-    assert loaded.payload["meshes"]
-    texture_pattern = "Components-0 t=*.png" if asset_type == "WWMI" else "Asset_001-Component001-TextureSlot00-*.png"
-    assert list(asset.rglob(texture_pattern))
-    assert loaded.parts[0].texture_candidates
-    assert not loaded.parts[0].textures
-    stale = asset / "obsolete" / "old.bin"
-    stale.parent.mkdir()
-    stale.write_bytes(b"old")
-    assert "error" in bridge.extract_asset(str(root), "Asset_001", str(dump))
-    assert stale.read_bytes() == b"old"
-    result = bridge.extract_asset(str(root), "Asset_001", str(dump), str(asset))
-    assert "error" not in result
-    assert not stale.exists()
-    assert list(asset.rglob(metadata_name))
-    assert "previous_report_marker" not in installed_report(asset)
-    result = bridge.extract_asset(str(root), "Asset_002", str(dump), str(asset))
-    assert "error" not in result
-    assert not asset.exists()
-    assert list((root / "Asset_002").rglob(metadata_name))
-    installed_report(root / "Asset_002")
-    assert index.find_asset_by_path(index.load_index(asset_type, str(root)), "Asset_002")
-    assert not list(root.glob(".asset-extract-*"))
-    assert len(events) == 3
-    assert {p.name: p.read_bytes() for p in dump.iterdir() if p.is_file()} == dump_before
 
 
 @pytest.mark.parametrize("failure", ["extraction", "permissions", "index"])

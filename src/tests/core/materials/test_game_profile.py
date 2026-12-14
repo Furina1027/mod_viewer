@@ -5,7 +5,6 @@ import pytest
 from core.materials.game_profile import detect_game
 from core.ini.parser import _scan_sections_for_draws
 from core.materials.profiles import material_profile_for
-from core.textures.profiles import texture_profile_for
 
 
 def _classic_gimi_sections():
@@ -18,15 +17,6 @@ def _classic_gimi_sections():
     }
 
 
-def test_wuwa_runtime_and_rabbitfx_api_are_separate():
-    detection = detect_game({
-        "Constants": [r"global $\WWMIv1\object_guid = 1"],
-        r"Resource\RabbitFX\Diffuse": ["filename = diffuse.dds"],
-    })
-    assert detection.game == "wuwa"
-    assert detection.runtime == "wwmi"
-    assert detection.texture_api == "rabbitfx"
-    assert detection.confidence == "high"
 
 
 def test_zzz_draw_type_vb2_blend_and_zzmi_texture_namespace():
@@ -113,13 +103,6 @@ def test_resource_filename_alone_does_not_create_rabbitfx_semantics():
 
 
 
-def test_strong_runtime_evidence_beats_conflicting_weak_namespace():
-    detection = detect_game({
-        "Constants": [r"global $\WWMIv1\object_guid = 1"],
-        r"Resource\GIMI\Diffuse": ["filename = diffuse.dds"],
-    })
-    assert detection.game == "wuwa"
-    assert detection.runtime == "wwmi"
 
 
 def test_srmi_markers_do_not_resolve_ambiguous_draw_type_as_zzz():
@@ -161,7 +144,3 @@ def test_resolved_texcoord_binding_does_not_inherit_blend_parent():
 
 
 
-def test_wuwa_profile_uses_intact_normal_data_for_normal_transport():
-    profile = texture_profile_for("wuwa")
-    assert not profile.bind_normal_map
-    assert profile.normal_transport_role == "normal_data"

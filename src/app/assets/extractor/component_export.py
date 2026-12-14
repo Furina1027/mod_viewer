@@ -1,4 +1,4 @@
-"""Native WWMI component geometry and captured slot-usage output."""
+"""Native component geometry and captured slot-usage output."""
 
 import struct
 

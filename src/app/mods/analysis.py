@@ -17,7 +17,6 @@ from core.ini.sections import (canonical_var_names, extract_ini_namespace,
                                extract_resources, sections_from_document)
 from core.ini.animations import (
     compute_animation_control_vars, discover_compute_animations,
-    discover_sparse_present_animations,
 )
 from core.games.formats import enabled_handlers, enabled_unformatted_blend
 from core.materials.game_profile import (
@@ -148,18 +147,6 @@ def _is_plain_shape_slider_compute(animation, shape_sliders):
         if not matched:
             return False
     return True
-
-
-def _attach_sparse_animations(groups, animations):
-    """Attach WWMI sparse animations by their authored base position file."""
-    for group in groups:
-        if group.get("_compute_animation") is not None:
-            continue
-        position_files = _group_position_files(group)
-        matches = [animation for animation in animations
-                   if _path_key(animation.get("base_file")) in position_files]
-        if len(matches) == 1:
-            group["_compute_animation"] = matches[0]
 
 
 def _ini_scope(ini_path, folder_path, multi, source=None):
@@ -445,7 +432,7 @@ def analyze_mod_inis(ini_paths, folder_path=None, overrides=None,
             source=source, var_prefix=var_prefix,
             canonical_vars=record["canonical_vars"],
             condition_aliases=analysis.condition_aliases)
-        # Rule-derived WWMI keys deform geometry but are not user controls.
+        # Rule-derived keys deform geometry but are not user controls.
         shape_sliders = [item for item in analysis.shapes
                          if not item.get("derived")]
         compute = [item for item in compute
@@ -453,16 +440,6 @@ def analyze_mod_inis(ini_paths, folder_path=None, overrides=None,
                        item, shape_sliders)]
         animation_control_vars.update(
             compute_animation_control_vars(compute, analysis.state_rules))
-        if "sparse_present_animation" in handlers:
-            sparse_compute = discover_sparse_present_animations(
-                secs, shape_sliders, mod_dir=folder_path, ini_path=ini_path,
-                source=source, var_prefix=var_prefix,
-                canonical_vars=record["canonical_vars"])
-        else:
-            sparse_compute = []
-        animation_control_vars.update(
-            compute_animation_control_vars(
-                sparse_compute, analysis.state_rules))
         record["analysis"] = analysis
         for geometry_hash in analysis.geometry_hashes:
             geometry_owners.setdefault(geometry_hash, set()).add(ini_path)
@@ -488,7 +465,6 @@ def analyze_mod_inis(ini_paths, folder_path=None, overrides=None,
                 # Keep the descriptor on the group that came from this INI.
                 # Mesh construction must not match resources across siblings.
                 group["_compute_animation"] = matches[0]
-        _attach_sparse_animations(ini_groups, sparse_compute)
         state_rules.extend(analysis.state_rules)
         animations.extend(analysis.animations)
         _attach_shape_sliders(ini_groups, analysis.shapes)

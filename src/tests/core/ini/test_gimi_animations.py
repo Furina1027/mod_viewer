@@ -422,49 +422,5 @@ def _sparse_mod(root):
     return ini
 
 
-def test_sparse_animation_keeps_outer_guard_and_static_shape_target(tmp_path):
-    ini = _sparse_mod(tmp_path / "mod")
-    geometry = GeometryBlob()
-    parsed, built = load_mod(ini, ini.parent, geometry=geometry)
-    entry = next(iter(built.meshes.values()))
-    assert len(entry["shape_targets"]) == 1
-    payload = entry["animation_geometry"]
-    assert payload["overlay"] and payload["position_only"]
-    assert [geometry_values(geometry, item["deltas"]) for item in payload["shape_passes"]] == [
-        (0., 0., 0., 0., 2., 0., 0., 0., 0.),
-        (0., 0., 0., 0., 0., 3., 0., 0., 0.)]
-    assert {"outer", "input31", "input32", "input33", "input34"} <= parsed.animation_control_vars
-    assert "outer" in payload["program"]["external_variables"]
-    for command in payload["program"]["commands"]:
-        assert command["conditions"][0] == {
-            "kind": "compare", "op": "==",
-            "left": {"kind": "variable", "variable": "outer"},
-            "right": {"kind": "literal", "value": 1}}
 
 
-@pytest.mark.parametrize("case", [
-    "unknown-guard", "elif", "partial-conditional-pass", "missing-slot", "wrong-phase-channel",
-])
-def test_sparse_animation_rejects_partial_or_unsupported_reconstruction(tmp_path, case):
-    ini = _sparse_mod(tmp_path / "mod")
-    sections = read_sections(ini)
-    if case == "unknown-guard":
-        sections["Present"][0] = "if $outer > time"
-    elif case == "elif":
-        sections["Present"] = ["if $outer == 0", "elif $outer == 1", *sections["Present"], "endif"]
-    elif case == "partial-conditional-pass":
-        sections["CommandListAnimTrack01"] = [
-            "if $outer == 1", *sections["CommandListAnimTrack01"], "endif"]
-    elif case == "missing-slot":
-        path = ini.parent / "Meshes" / "ShapeKeyOffset.buf"
-        offsets = bytearray(path.read_bytes())
-        struct.pack_into("<I", offsets, 168 * 4, 2)
-        path.write_bytes(offsets)
-    else:
-        (ini.parent / "res" / "anim.hlsl").write_text(
-            WWMI_ANIMATION_SHADER.replace("IniParams[0].z", "IniParams[0].y"), encoding="utf-8")
-    save_sections(ini, sections)
-    _, built = load_mod(ini, ini.parent)
-    entry = next(iter(built.meshes.values()))
-    assert entry["shape_targets"]
-    assert "animation_geometry" not in entry

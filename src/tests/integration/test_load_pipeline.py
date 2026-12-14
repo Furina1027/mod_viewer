@@ -21,7 +21,6 @@ from app.assets.resolver import AssetComponentBinding
 from app.bridge.api import ModViewerAPI
 from core.ini.analysis import analyze_ini
 from core.ini.document import IniDocument
-from core.ini.parser import TextureOverrideIndex, TextureReplacement
 from core.ini.sections import (extract_resources, sections_from_document)
 from core.geometry.draw_call import DrawCall
 from core.geometry.mesh_builder import (GeometryBlob, MeshBuildResult,
@@ -370,61 +369,6 @@ def test_full_and_semantic_material_resolution_are_in_parity(tmp_path):
         semantic_mesh)
 
 
-def test_wuwa_candidates_reach_texture_pool_without_changing_draw_default(
-        tmp_path):
-    (tmp_path / "Components-0 t=candidate.dds").write_bytes(
-        b"synthetic texture")
-    (tmp_path / "existing.dds").write_bytes(b"synthetic texture")
-    (tmp_path / "p.buf").write_bytes(struct.pack(
-        "<9f", 0, 0, 0, 1, 0, 0, 0, 1, 0))
-    (tmp_path / "t.buf").write_bytes(struct.pack(
-        "<6f", 0, 0, 1, 0, 0, 0))
-    (tmp_path / "i.buf").write_bytes(struct.pack("<3I", 0, 1, 2))
-
-    replacement = TextureReplacement(
-        "aaaaaaaa", "ResourceCandidate", (),
-        "TextureOverrideGenerated", "Components-0 t=candidate.dds")
-    draw = DrawCall(
-        label="Component0-1", count=3, start=0, base=0,
-        ib_file="i.buf", index_size=4,
-        position_file="p.buf", position_stride=12,
-        texcoord_file="t.buf", texcoord_stride=8,
-        texture_default_file="existing.dds")
-    group = {
-        "name": "Component0", "display_name": "Component0",
-        "position_file": "p.buf", "position_stride": 12,
-        "texcoord_file": "t.buf", "texcoord_stride": 8,
-        "ib_file": "i.buf", "index_size": 4,
-        "texture_candidates": [{"res": "ResourceExisting",
-                                 "file": "existing.dds"}],
-        "draws": [draw],
-        "_texture_override_index": TextureOverrideIndex(
-            replacements_by_hash={"aaaaaaaa": (replacement,)}),
-    }
-    parsed = mod_analysis.ParsedModAnalysis(
-        groups=[group], toggles={}, menu={}, defaults={}, state_rules=[],
-        present={}, game=SimpleNamespace(game="wuwa"),
-        resource_files=[replacement.file])
-    context = snapshot_context(str(tmp_path), [], {}, {})
-
-    mod_enrichment._apply_texture_enrichment(
-        parsed, context, [[]], complete_index=False)
-
-    def register(path, role):
-        return f"/texture/{role}/{os.path.basename(path)}"
-
-    built = build_mesh_result(
-        parsed.groups, str(tmp_path), geometry=GeometryBlob(),
-        texture_source=register, game_profile="wuwa")
-    payload = {"meshes": built.meshes, "textures": built.textures}
-    metadata.hydrate_textures(
-        str(tmp_path), payload, texture_profile="wuwa")
-
-    entry = payload["meshes"]["Component0-1"]
-    pool = payload["texture_pools"][entry["texture_pool_id"]]
-    assert entry["tex_key"] == "diffuse::existing.dds"
-    assert [item["file"] for item in pool] == [
-        "existing.dds", "Components-0 t=candidate.dds"]
 
 
 def test_hash_replacements_reach_texture_manager_and_refreshed_toggles(
@@ -605,14 +549,13 @@ def test_mesh_semantics_include_conditional_texture_roles_without_geometry(
         "texcoord_file": "t.buf", "texcoord_stride": 8,
     }]
 
-    entry = build_mesh_semantics(groups, str(tmp_path), game_profile="wuwa")["Component01-1"]
+    entry = build_mesh_semantics(groups, str(tmp_path), game_profile="genshin")["Component01-1"]
 
     assert entry["tex_key"] == "diffuse::base.png"
     assert {variant["tex_key"] for variant in entry["texture_variants"]} == {
         "diffuse::base.png", "diffuse::alt.png"}
-    assert entry["normal_map_key"] is None
-    assert entry["normal_data_key"] == "normal_data::normal.png"
-    assert entry["normal_data_variants"][0]["tex_key"] == "normal_data::normal-alt.png"
+    assert entry["normal_map_key"] == "normal_map::normal.png"
+    assert entry["normal_map_variants"][0]["tex_key"] == "normal_map::normal-alt.png"
     assert entry["light_map_key"] == "light_map::light.png"
     assert entry["material_map_key"] == "material_map::material.png"
 
@@ -794,87 +737,8 @@ def test_present_state_read_uses_staged_documents_without_geometry(
         edit_session.discard(root)
 
 
-def test_wuwa_publishes_one_intact_normal_data_source():
-    from PIL import Image
-
-    with tempfile.TemporaryDirectory() as root:
-        Image.new("RGBA", (1, 1), (128, 128, 12, 34)).save(
-            os.path.join(root, "normal.png"))
-        with open(os.path.join(root, "p.buf"), "wb") as fh:
-            fh.write(struct.pack("<9f", 0, 0, 0, 1, 0, 0, 0, 1, 0))
-        with open(os.path.join(root, "t.buf"), "wb") as fh:
-            fh.write(struct.pack("<6f", 0, 0, 1, 0, 0, 1))
-        with open(os.path.join(root, "i.buf"), "wb") as fh:
-            fh.write(struct.pack("<3I", 0, 1, 2))
-        group = [{
-            "name": "Component01", "display_name": "Component01",
-            "position_file": "p.buf", "texcoord_file": "t.buf",
-            "position_stride": 12, "texcoord_stride": 8,
-            "ib_file": "i.buf", "index_size": 4,
-            "draws": [{"label": "Component01-1", "count": 3,
-                        "start": 0, "base": 0, "conditions": [],
-                        "normal_map_default_file": "normal.png"}],
-        }]
-        publication = server.begin_texture_publication(root)
-        try:
-            built = build_mesh_result(
-                group, root, geometry=GeometryBlob(), game_profile="wuwa",
-                texture_source=publication.register)
-            entry = built.meshes["Component01-1"]
-
-            assert entry["normal_data_key"] == "normal_data::normal.png"
-            assert "normal_map_key" not in entry
-            assert entry["normal_map_enabled"] is False
-            assert "ao_map_key" not in entry
-            assert set(built.textures) == {"normal_data::normal.png"}
-            uri = built.textures[entry["normal_data_key"]]
-            assert uri.startswith("/texture/") and uri.endswith(".png")
-            source = next(iter(publication._sources.values()))
-            assert source.role == "normal_data"
-            with Image.open(server._texture_source_data(source)) as image:
-                assert image.mode == "RGBA"
-                assert image.getpixel((0, 0)) == (128, 128, 12, 34)
-        finally:
-            server.release_texture_publication(publication)
 
 
-@pytest.mark.parametrize("saved_normals", [
-    {"normal_map": "normal.png"},
-])
-def test_wuwa_metadata_migrates_legacy_normal_map_to_normal_data(
-        tmp_path, saved_normals):
-    from PIL import Image
-
-    Image.new("RGBA", (1, 1), (128, 128, 255, 255)).save(
-        tmp_path / "normal.png")
-    Image.new("RGB", (1, 1), (128, 128, 128)).save(
-        tmp_path / "shared.png")
-    data = {"textures": {"Component01::3,0,0": {
-        "tex_key": "shared.png", "label": "Shared", "manual": True,
-        **saved_normals,
-    }}}
-    payload = {"meshes": {"Component01-1": {
-        "component": "Component01", "drawindexed": [3, 0, 0],
-        "identity": {"key": "mesh-identity-01"},
-        "texture_options": [],
-    }}, "textures": {}}
-    registered = []
-
-    def register(source, role):
-        registered.append(role)
-        return f"/texture/test/{role}"
-
-    restored = metadata.hydrate_textures(
-        str(tmp_path), payload, data, texture_source=register,
-        texture_profile="wuwa")
-    migrated = restored["mesh-identity-01"]
-    assert migrated["normal_data"] == "normal_data::normal.png"
-    assert "normal_map" not in migrated
-    assert registered == ["diffuse", "normal_data"]
-    assert payload["textures"] == {
-        "diffuse::shared.png": "/texture/test/diffuse",
-        "normal_data::normal.png": "/texture/test/normal_data",
-    }
 
 
 def test_wuwa_normal_data_tombstone_removes_ini_pool_value_on_hydration(
@@ -907,64 +771,3 @@ def test_wuwa_normal_data_tombstone_removes_ini_pool_value_on_hydration(
     assert option["normal_data_manual"] is True
 
 
-def test_component_material_kind_overrides_apply_to_every_draw_and_auto_removes(
-        tmp_path):
-    root = str(tmp_path)
-
-    assert metadata.save_component_material_kind(
-        root, "SourceA", "Component3", "body")["saved"]
-    saved = metadata.load(root)
-    assert saved["component_material_kinds"] == {
-        "SourceA": {"Component3": "body"}}
-    assert metadata.component_material_kinds(root, {
-        "component_material_kinds": {
-            "SourceA": {"Component3": "body", "stale": "not-a-kind"},
-        },
-    }) == {"SourceA": {"Component3": "body"}}
-
-    payload = {"meshes": {
-        "Jacket-0": {"source": "SourceA", "component": "Component3",
-                     "drawindexed": [3, 0, 0]},
-        "Jacket-1": {"source": "SourceA", "component": "Component3",
-                     "drawindexed": [3, 1, 0]},
-        "Jacket-2": {"source": "SourceA", "component": "Component3",
-                     "drawindexed": [3, 2, 0]},
-        "Other-0": {"source": "SourceB", "component": "Component3",
-                    "drawindexed": [3, 3, 0]},
-    }}
-    hydrated = metadata.hydrate_component_material_kinds(
-        payload["meshes"], saved)
-    assert hydrated == {"SourceA": {"Component3": "body"}}
-    for name in ("Jacket-0", "Jacket-1", "Jacket-2"):
-        assert payload["meshes"][name]["material_kind_evidence"] == {
-            "kind": "body", "reliable": True,
-            "reason": "viewer component material-kind override",
-        }
-        assert payload["meshes"][name]["material_kind_override"] == "body"
-    assert payload["meshes"]["Other-0"]["material_kind_override"] is None
-    from core.materials.game_profile import GameDetection
-    from app.mods.enrichment import _assign_material_profiles
-    _assign_material_profiles(payload["meshes"], GameDetection(
-        game="wuwa", runtime="rabbitfx", texture_api="rabbitfx",
-        confidence="high", scores={}))
-    assert all(payload["meshes"][name]["material_profile_id"] ==
-               "wuwa:rabbitfx:body"
-               for name in ("Jacket-0", "Jacket-1", "Jacket-2"))
-    assert payload["meshes"]["Other-0"]["material_profile_id"] == (
-        "wuwa:rabbitfx")
-
-    assert metadata.save_component_material_kind(
-        root, "SourceA", "Component3", "auto")["saved"]
-    assert "component_material_kinds" not in metadata.load(root)
-
-    reset = {
-        name: {key: value for key, value in entry.items()
-               if key not in ("material_kind_evidence",
-                              "material_kind_override")}
-        for name, entry in payload["meshes"].items()
-    }
-    metadata.hydrate_component_material_kinds(reset, metadata.load(root))
-    assert all(entry["material_kind_override"] is None
-               for entry in reset.values())
-    assert all("material_kind_evidence" not in entry
-               for entry in reset.values())

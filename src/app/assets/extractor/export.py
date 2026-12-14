@@ -145,7 +145,7 @@ def _texture_plan(meshes, name, options, *, component_metadata=False, folders=No
                     hash_contents.setdefault((folders.get(c.id, ""), t["hash"], ext), set()).add(t["sha256"])
                 refs[(c.id, i, t["file"])] = (ext, selected)
     if component_metadata:
-        from .wwmi_export import texture_plan
+        from .component_export import texture_plan
         return texture_plan(meshes, refs, folders), omitted
     result, shared = {}, {}
     for mesh in meshes:
@@ -215,15 +215,13 @@ def extract(analysis, selection=None, context=None):
         # Do not mutate the review state when renaming a package.
         import copy
         c = copy.deepcopy(c)
-        attribute_skinning = c.provenance.get("geometry_kind") == "attribute_skinning"
         requested_name = (selection.renames or {}).get(c.id, c.provenance.get("suggested_name"))
         c.name = safe_name(requested_name if requested_name is not None else c.name)
         if requested_name is not None:
             c.provenance["requested_component_name"] = c.name
-        if not attribute_skinning:
-            if c.name.casefold() in used_names:
-                raise ValueError("Component names must be unique")
-            used_names.add(c.name.casefold())
+        if c.name.casefold() in used_names:
+            raise ValueError("Component names must be unique")
+        used_names.add(c.name.casefold())
         # Detect a changed capture rather than silently exporting stale analysis.
         for source in c.streams.values():
             expected = source.get("sha256")
@@ -235,17 +233,7 @@ def extract(analysis, selection=None, context=None):
         mesh = decode_component(inv, c, ctx)
         from .profiles.gimi_placement import apply_placement
         apply_placement(mesh, inv, ctx, validated_sources=validated_placement_sources)
-        if attribute_skinning:
-            from .profiles.wwmi import split_components
-            prefix = c.name if requested_name is not None else "Component"
-            names = [f"{prefix}{len(meshes) + i + 1:03d}" for i in range(len(c.parts))]
-            for child in split_components(mesh, names):
-                if child.component.name.casefold() in used_names:
-                    raise ValueError("Component names must be unique")
-                used_names.add(child.component.name.casefold())
-                meshes.append(child)
-        else:
-            meshes.append(mesh)
+        meshes.append(mesh)
         diagnostics.extend(c.diagnostics)
     unresolved = [c for c in analysis.components if c.status in ("uncertain", "unsupported")]
     unplaced = [mesh for mesh in meshes if mesh.component.provenance.get(
@@ -311,10 +299,7 @@ def export(package, output, context=None, *, options=None):
     inv = Inventory(source or dump, ctx)
     # Restore only recorded, capture-relative dedup paths; no log rescan required.
     inv.targets.update(package.analysis.metrics.get("dedup_targets", {}))
-    component_metadata = is_component_metadata(options.asset_type) or (
-        options.asset_type is None and any(
-            m.component.provenance.get("geometry_kind") == "attribute_skinning"
-            for m in package.meshes))
+    component_metadata = is_component_metadata(options.asset_type)
     metadata_name = COMPONENT_METADATA if component_metadata else "hash.json"
     component_folders = _component_folders(package.meshes)
     texture_plan, omitted = _texture_plan(package.meshes, package.name, options,
@@ -369,7 +354,7 @@ def export(package, output, context=None, *, options=None):
             for part_index, (part, label, indices) in enumerate(zip(c.parts, classes, mesh.indices)):
                 ctx.tick("Writing part " + c.name + label)
                 if component_metadata:
-                    from .wwmi_export import write_component, texture_usage
+                    from .component_export import write_component, texture_usage
                     ordinal = len(metadata.setdefault(folder, []))
                     native_files, vertex_count = write_component(mesh_directory, ordinal, mesh, part, indices, ctx)
                     vbname, ibname = (prefix_folder + native_files[kind] for kind in ("vb", "ib"))
@@ -466,7 +451,7 @@ def export(package, output, context=None, *, options=None):
                        components=[asdict(m.component) for m in package.meshes], outputs=sources,
                        extraction_seconds=package.extraction_seconds,
                        omitted_assets=omitted, options=asdict(options),
-                       geometry_notes="Component-local bone IDs and vertex order retained. No welding, original skeleton or animations recovered. Base vertex applied in exported IB text; original values recorded. Split ATTRIBUTE captures use the viewer's WWMI winding convention without changing source buffers.",
+                       geometry_notes="Component-local bone IDs and vertex order retained. No welding, original skeleton or animations recovered. Base vertex applied in exported IB text; original values recorded.",
                        storage_notes="Shared textures use native resource hashes. Hash collisions retain per-part aliases. Hardlinks only join output files; unsupported filesystems use copies. Editing a shared file changes its linked aliases.")
         details["report"].update(output=package.name, report_path=report_path.name)
         details["analysis"].pop("dump")

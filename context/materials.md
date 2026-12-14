@@ -26,7 +26,7 @@
   highlight threshold follows the Toon toggle, ordinary shading keeps the physical
   glossy response. ZZZ: LightMap G gives conservative metalness, MaterialMap B
   specular response; MaterialMap R is ID data and G stays packed/unknown.
-- Genshin and ZZZ reconstruct `normal_map` RG in TSL, WuWa `normal_data` RG.
+- Genshin and ZZZ reconstruct `normal_map` RG in TSL.
   Zero-filled RG falls back to geometry normals; B/A stay diagnostic or
   profile-specific. RabbitFX uses LightMap G for shadow; its base is shadow-only
   and Normalmap B/A response needs reliable exact body-profile evidence.

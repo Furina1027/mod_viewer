@@ -21,8 +21,7 @@ from frame dumps is in [asset-capture.md](asset-capture.md).
   updates the index atomically. Failed removals stay pending; switching sources
   discards them.
 - Asset UVs are viewer-space Float32 with V flipped exactly once. GIMI/ZZMI ranges
-  resolve by parsed IB header identity; WWMI `Component N.fmt/.vb/.ib` supplies
-  local geometry while metadata offsets stay provenance.
+  resolve by parsed IB header identity.
 - GIMI/ZZMI geometry dumps need authored hashes, never same-label fallbacks.
   Compact metadata gives exact metadata-relative VB, per-range IB and texture files
   so same-hash payloads stay distinct. Legacy collisions prefer the declaring
@@ -31,10 +30,6 @@ from frame dumps is in [asset-capture.md](asset-capture.md).
 - GIMI/ZZMI missing texture records may use only a unique range-matched IB dump
   family; authored hashes win, ambiguity stays unbound. Immediate-component
   `hash.json` records keep their own provenance and the selected Asset root.
-- WWMI metadata components recover independently. Native candidates use
-  `Components-N...` ordinals within the exact metadata object; viewer exports also
-  keep explicit references and proven roles. Numeric TextureUsage slots never set
-  roles.
 - Report recoverable part failures as warnings; fail only when no renderable part
   survives.
 
@@ -45,14 +40,7 @@ from frame dumps is in [asset-capture.md](asset-capture.md).
   There is no separate assignment JSON. Store metadata-relative image references
   and explicit role clears; keep captured native hashes for the same file, never
   copy a role's old hash to a new file and never fabricate hashes.
-- WWMI texture rows are `[slot_label, ext, hash, file(, role)]`: the permanent
-  slot label first (`TextureSlotNN`, `...VariantNNN` for other passes,
-  `TextureExtraNN` for a chosen file never captured), the optional role last.
-  Extraction sets a role only where it proves one; a save moves the role onto the
-  row holding the chosen file (a unique primary-pass row, else an extra row that
-  claims no slot) and never renames, reorders or drops a captured row. Authored
-  roles with no marker row are explicit clears. Read old role-first rows through
-  `texture_rows.canonical_rows`; GIMI/ZZMI rows keep role labels.
+- GIMI/ZZMI rows keep role labels.
 - Only manual diffuse overrides and manually edited roles on independent
   texture-run owners are edits; inherited rendered changes, unavailable textures
   and rendered nulls never author metadata. Preserve unassigned images, geometry,
@@ -64,7 +52,7 @@ from frame dumps is in [asset-capture.md](asset-capture.md).
   cannot use this path. Block model transitions while a save runs.
 - Reopen, Asset Fill and automatic mod defaults read those records lazily,
   including explicit paths without a native hash; a per-role range marker flags
-  deliberate selections without weakening WWMI filename membership. Owned
+  deliberate selections. Owned
   references may be deeper than the discovery inventory. A successful save updates
   live Automatic defaults and keeps newer pending choices. Ambiguity yields
   candidates, never bindings.

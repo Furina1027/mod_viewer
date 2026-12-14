@@ -67,7 +67,6 @@ EXPECTED_API_METHODS = {
     "list_game_characters",
     "extract_game_asset",
     "select_game_source_folder",
-    "select_game_mappings",
     "start_game_index",
     "get_game_index_job",
     "cancel_game_index",
@@ -203,7 +202,7 @@ def test_startup_request_preserves_disabled_ini_flag(tmp_path, monkeypatch):
 def test_game_profiles_bridge_is_a_read_only_profile_listing():
     games = ModViewerAPI().get_game_profiles()["games"]
     by_id = {game["id"]: game for game in games}
-    assert [game["id"] for game in games] == ["genshin", "zzz", "wuwa", "hsr", "nte"]
+    assert [game["id"] for game in games] == ["genshin", "zzz", "hsr"]
     assert by_id["zzz"] == {"id": "zzz", "label": "Zenless Zone Zero", "assetType": "ZZMI",
                             "addAssetFields": ["dump_folder"], "folderFields": [],
                             "settingsFields": ["default_animation"],

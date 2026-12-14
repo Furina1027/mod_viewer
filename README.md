@@ -6,8 +6,8 @@ rebuilds the model in a WebGPU viewport, and lets you preview toggles and
 animations, inspect textures and weights, pose the model, and stage INI or mesh
 edits that are written only when you click `Export`.
 
-Supports Zenless Zone Zero (ZZMI), Genshin Impact (GIMI) and Wuthering Waves
-(WWMI) mods, with conservative support for Honkai: Star Rail (SRMI).
+Supports Zenless Zone Zero (ZZMI), Genshin Impact (GIMI) and Honkai: Star Rail
+(SRMI) mods; SRMI support is conservative.
 
 ![3DMigoto Mod Viewer](https://github.com/drelymk/mod_viewer/blob/main/media/3DMigoto%20Mod%20Viewer.gif)
 
@@ -97,14 +97,14 @@ the same way. Control changes only touch meshes wired to the changed variables,
 so your manual visibility choices elsewhere stay put.
 
 **Animation.** Supported animations play automatically while their conditions
-are active: baked mesh animation, GIMI compute-driven pose/shape animation, and
-narrow WWMI shape patterns. Custom shaders may stay static, so playback can
+are active: baked mesh animation and GIMI compute-driven pose/shape animation.
+Custom shaders may stay static, so playback can
 differ from the game. The playback dock above the toolbar provides:
 
 - Play/Pause (Space), `Stop` (back to the first frame) and, for baked timelines,
   an `Animation frame` slider.
-- With a game rig loaded (see step 7), a searchable picker for `Clips`,
-  `Sequences` and WWMI `Shared` body-type clips, Previous/Next, and a time slider
+- With a game rig loaded (see step 7), a searchable picker for `Clips` and
+  `Sequences`, Previous/Next, and a time slider
   that spans every step of a sequence. Sequences crossfade between steps and
   carry root motion.
 - `Show props` for weapons and skill objects that appear during clips.
@@ -208,7 +208,7 @@ Rig tools only pose the preview; they never write poses into the mod.
 Original Assets are clean game extractions that fill gaps in mods and carry game
 rigs and animations.
 
-1. **Add a folder:** `Assets` > `+`, choose `ZZMI`, `GIMI` or `WWMI`, browse to the
+1. **Add a folder:** `Assets` > `+`, choose `ZZMI` or `GIMI`, browse to the
    folder, `Add`. Use its `ON`/`OFF` switch for mod matching and `Rebuild asset
    index` after changing it outside the viewer.
 2. **Fill missing parts:** with a mod loaded, `Load missing parts` in the `Meshes`
@@ -231,12 +231,6 @@ rigs and animations.
    right-click a source header in `Meshes` > `Remove` to drop that source group.
    `Export` (or `Save Asset Edits`) saves texture assignments to the Asset's
    metadata or disables the removed folder with a `DISABLED_` prefix.
-6. **Build Neverness To Everness Assets:** `Assets` > `+`, choose `NTE`, browse to
-   the game folder, enter its AES key and choose the game's `.usmap` mappings file,
-   then `Add`. The character list is read once and stored in the Asset Folder;
-   `Rebuild asset index` re-reads it. Right-click an NTE Asset Folder > `Add asset`,
-   choose a character and `OK` to build it from the game files. The key stays in
-   local settings only.
 
 ### 10. Check, edit and export
 
@@ -282,8 +276,8 @@ manual visibility, camera and live physics are session-only.
   Diagnostics still works on them.
 - Animation, shapes, Rig tools and mesh editing depend on recognized layouts.
   Texture saving supports mod-owned BC7 DDS files only.
-- Asset folders support ZZMI, GIMI and WWMI. Game extraction covers Wuthering
-  Waves, Zenless Zone Zero and Genshin Impact.
+- Asset folders support ZZMI and GIMI. Game extraction covers Zenless Zone Zero
+  and Genshin Impact.
 - Password-protected archives are not supported.
 
 ## Running from source

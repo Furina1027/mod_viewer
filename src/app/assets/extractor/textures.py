@@ -3,7 +3,6 @@ import hashlib
 import re
 from .profiles.zzz import material_evidence as zzz_material_evidence, auxiliary
 from .profiles.gimi import material_evidence as gimi_material_evidence
-from .profiles.wwmi import material_evidence as wwmi_material_evidence
 from .image_headers import image_metadata
 from .capture import FILE
 
@@ -45,8 +44,6 @@ def _captured_roles(inv, draw, images, color):
                              **_image_record(inv, name)))
     if family == "zzz":
         return zzz_material_evidence(textures, color, draw.shaders.get("ps", ""))
-    if family == "wwmi":
-        return wwmi_material_evidence(textures, color, draw.shaders.get("ps", ""))
     return gimi_material_evidence(textures, color, draw.shaders.get("ps", ""))
 
 

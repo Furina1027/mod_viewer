@@ -306,29 +306,6 @@ def test_native_texture_picker_rejects_incompatible_dds_without_publication_chan
         publication.release()
 
 
-def test_wuwa_manual_normal_pick_publishes_only_raw_source(tmp_path):
-    path = tmp_path / "normal.png"
-    Image.new("RGBA", (1, 1), (128, 128, 12, 34)).save(path)
-    publication = server.begin_texture_publication(str(tmp_path))
-    publication.set_game_profile("wuwa")
-    publication.commit()
-
-    class Dialog:
-        def create_file_dialog(self, *_args, **_kwargs):
-            return [str(path)]
-
-    api = ModViewerAPI()
-    api._window = Dialog()
-    api._access.remember_mod_picker_selection(tmp_path)
-
-    result = api.pick_texture_file(str(tmp_path), "normal_map")
-
-    assert result["tex_key"] == "normal_data::normal.png"
-    assert result["role"] == "normal_data"
-    assert "normal_data_key" not in result
-    assert "normal_data_file" not in result
-    assert "normal_data_uri" not in result
-    assert server._lookup_texture(publication.token, "0").role == "normal_data"
 
 
 def test_hydrate_texture_pool_publishes_all_roles_without_rendering(tmp_path):

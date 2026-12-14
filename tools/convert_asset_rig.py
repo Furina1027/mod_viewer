@@ -12,9 +12,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from app.assets.rig import validate_rig  # noqa: E402
 
 
-def convert(
-    binding, skin_bindings=(), humanoid_controls=None, wwmi_merged_palette=None
-):
+def convert(binding, skin_bindings=(), humanoid_controls=None):
     skeleton = binding["skeleton"]["referenceSkeleton"]
     info = skeleton["FinalRefBoneInfo"]
     poses = skeleton["FinalRefBonePose"]
@@ -60,7 +58,6 @@ def convert(
             components=components,
             skin_bindings=list(skin_bindings),
             humanoid_controls=humanoid_controls,
-            wwmi_merged_palette=wwmi_merged_palette,
         )
     )
     normalized.pop("id")
@@ -75,11 +72,6 @@ def main():
         "--skin-bindings",
         type=Path,
         help="JSON list of independently verified Blend fingerprints and bone maps.",
-    )
-    parser.add_argument(
-        "--wwmi-merged-palette",
-        type=Path,
-        help="JSON list of verified component identities and stock WWMI merge offsets.",
     )
     parser.add_argument(
         "--humanoid-controls",
@@ -101,9 +93,6 @@ def main():
         json.loads(args.binding.read_text(encoding="utf-8-sig")),
         profiles,
         humanoid,
-        json.loads(args.wwmi_merged_palette.read_text(encoding="utf-8-sig"))
-        if args.wwmi_merged_palette
-        else None,
     )
     args.output.write_text(
         json.dumps(result, separators=(",", ":")) + "\n", encoding="utf-8"

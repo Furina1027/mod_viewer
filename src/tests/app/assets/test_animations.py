@@ -14,9 +14,6 @@ from app.assets import skinning
 from app.assets.skinning import CapturedDumpSkinning, capture_skinning, decode_captured_skinning
 from core.geometry.migoto_dump import parse_vertex_dump
 from core.geometry.migoto_format import MigotoBinaryLayout, MigotoElement
-from app.assets.index import build_index
-from app.bridge.asset_preview import AssetPreview
-from .test_loader import _fmt, _wwmi_triangle
 
 
 def converter(name="convert_clip"):
@@ -283,48 +280,8 @@ def test_invalid_animation_sequences_drop_all_sequences_and_keep_clips(tmp_path,
     assert catalog["animation_sequences"] == []
 
 
-@pytest.mark.parametrize("asset_type, library, clip, listed, label", [
-    ("NTE", "Mint", "char_mint_base_run_L", "Mint / base_run_L", "base_run_L"),
-    ("NTE", "Mint", "volleyball_mint_serve", "Mint / volleyball_mint_serve", "volleyball_mint_serve"),
-    ("ZZMI", "Family", "Avatar_Type01_Name01_Ani_Idle_Loop", "Family / Idle_Loop", "Idle_Loop"),
-    ("GIMI", "Family", "Avatar_Type01_Name01_Ani_Idle_Loop", "Family / Avatar_Type01_Name01_Ani_Idle_Loop",
-     "Avatar_Type01_Name01_Ani_Idle_Loop"),
-])
-def test_shared_clips_keep_their_library_folder_and_label_the_clip_part(asset_type, library, clip, listed, label):
-    entry = dict(name=f"{library} / {clip}", clip_name=clip, shared=dict(label=library))
-    assert animations._listed_name(asset_type, entry) == listed
-    assert animations._clip_label(asset_type, clip) == label
 
 
-@pytest.mark.parametrize("asset_type, stored, listed", [
-    ("ZZMI", "Avatar_Type01_Name01_Ani_Idle_Loop", "Idle_Loop"),
-    ("ZZMI", "Idle_Loop", "Idle_Loop"),
-    ("ZZMI", "Avatar_Type01_Name01_Ani_", "Avatar_Type01_Name01_Ani_"),
-    ("NTE", "char_name01_base_run_L", "base_run_L"),
-    ("NTE", "char_player_1019_Mahjong_Stand_Right", "1019_Mahjong_Stand_Right"),
-    ("NTE", "volleyball_name01_serve", "volleyball_name01_serve"),
-    ("NTE", "char_name01_", "char_name01_"),
-    ("GIMI", "Avatar_Type01_Name01_Ani_Idle_Loop", "Avatar_Type01_Name01_Ani_Idle_Loop"),
-    (None, "Avatar_Type01_Name01_Ani_Idle_Loop", "Avatar_Type01_Name01_Ani_Idle_Loop"),
-])
-def test_clips_are_listed_by_the_profile_label_pattern_without_changing_the_stored_name(tmp_path, asset_type, stored, listed):
-    rig = dict(id="rig01", bones=[dict(name="Root", parent=-1, translation=[0, 0, 0], rotation=[0, 0, 0, 1], scale=[1, 1, 1])] * 2)
-    directory = tmp_path / "Asset01" / "Animation"
-    directory.mkdir(parents=True)
-    data = struct.pack("<28f", *([0, 0, 0, 0, 0, 0, 1] * 4))
-    metadata = dict(format="mod-viewer-animation", version=1, coordinate_space="asset",
-                    layout="frame-major-tq-f32le", skeleton_id=rig["id"], frame_count=2,
-                    bone_count=2, duration=1, data_file="Clip01.bin", sha256=hashlib.sha256(data).hexdigest())
-    (directory / "Clip01.bin").write_bytes(data)
-    (directory / "Clip01.json").write_text(json.dumps(metadata))
-    (directory / "manifest.json").write_text(json.dumps(dict(
-        format="mod-viewer-animations", version=1, skeleton_id=rig["id"],
-        clips=[dict(id="clip01", name=stored, file="Clip01.json", duration=1)])))
-    sessions = AnimationSessions()
-    catalog = sessions.catalog(str(tmp_path), "Asset01", rig, lambda: True, asset_type)
-    assert [(item["id"], item["name"]) for item in catalog["animations"]] == [("clip01", listed)]
-    # The stored name, which identifies the clip for reuse, is untouched.
-    assert json.loads((directory / "manifest.json").read_text())["clips"][0]["name"] == stored
 
 
 @pytest.mark.parametrize("changes, expected", [
@@ -662,39 +619,6 @@ def test_text_dump_weights_parse_once_for_parts_sharing_a_file(tmp_path, monkeyp
     assert decoded[0][1].bone_ids == (2, 7, 9) and decoded[1][1].bone_ids == (4, 5)
 
 
-def test_direct_asset_weight_rig_preview_and_stale_token(tmp_path, monkeypatch):
-    geometry = tmp_path / "Asset01" / "11111111"
-    geometry.mkdir(parents=True)
-    _wwmi_triangle(geometry)
-    vertex = geometry / "Component 0.vb"
-    original = vertex.read_bytes()
-    vertex.write_bytes(b"".join(original[i:i + 32] + bytes([0, 1, 0, 0, 128, 127, 0, 0])
-                                for i in range(0, len(original), 32)))
-    _fmt(geometry / "Component 0.fmt", 40, "R16_UINT", [
-        ("POSITION", 0, "R32G32B32_FLOAT", 0), ("TEXCOORD", 0, "R32G32_FLOAT", 12),
-        ("NORMAL", 0, "R32G32B32_FLOAT", 20), ("BLENDINDICES", 0, "R8G8B8A8_UINT", 32),
-        ("BLENDWEIGHTS", 0, "R8G8B8A8_UNORM", 36)])
-    raw, _ = sample()
-    raw.update(format="mod-viewer-rig", version=1, coordinate_space="asset", components=[
-        dict(geometry_hash="11111111", component_ordinal=0, first_index=0, index_count=3,
-             bone_map=[0, 1], vertex_sha256=hashlib.sha256(vertex.read_bytes()).hexdigest(),
-             index_sha256=hashlib.sha256((geometry / "Component 0.ib").read_bytes()).hexdigest())])
-    (geometry.parent / "Rig.json").write_text(json.dumps(raw))
-    record = build_index("WWMI", str(tmp_path))["assets"][0]
-    preview = AssetPreview(object())
-    monkeypatch.setattr(preview, "_asset_selection", lambda _: (
-        str(geometry.parent), dict(type="WWMI", path=str(tmp_path)), {}, record))
-    payload = preview.load_asset("Asset01")
-    assert all(mesh["skinning_available"] for mesh in payload["meshes"].values())
-    token = payload["metadata"]["asset"]["rig_session"]
-    assert preview.get_skinning_preview("invented")["status"] == "error"
-    weights = preview.get_skinning_preview(token)
-    assert weights["status"] == "ok" and len(weights["game_rigs"]) == 1
-    assert set(weights["meshes"]) == set(payload["meshes"])
-    assert all(mesh["game_bone_map"] == {"0": 0, "1": 1} for mesh in weights["meshes"].values())
-    assert next(iter(weights["game_rigs"].values()))["animations"] == []
-    preview.clear_preview()
-    assert preview.get_skinning_preview(token)["status"] == "error"
 
 
 @pytest.mark.parametrize("change", ["valid", "path", "checksum", "index", "nonfinite", "overlap", "duplicate", "weight", "names", "publication"])

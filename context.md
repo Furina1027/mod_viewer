@@ -1,6 +1,6 @@
 # 3DMigoto Mod Viewer - Project Context
 
-A pywebview desktop viewer for ZZZ/ZZMI, Genshin/GIMI, WuWa/WWMI and HSR/SRMI
+A pywebview desktop viewer for ZZZ/ZZMI, Genshin/GIMI and HSR/SRMI
 mods: Three.js/WebGPU rendering, archive previews, animation reconstruction and
 staged INI/mesh editing.
 
@@ -39,19 +39,17 @@ documentation, comments and tests; use portable fixtures instead.
 | [editing.md](context/editing.md) | INI edit session, Export, GLB export, toggles, menus delete, Record, mesh edits, Import Mod |
 | [parsing.md](context/parsing.md) | INI parsing, DNF, draw phases, menus/control flow, texture bindings and slots |
 | [geometry-textures.md](context/geometry-textures.md) | geometry decode, draws, shapes, texture keys/roles, candidate pools, DDS publication |
-| [mod-animation.md](context/mod-animation.md) | INI-driven baked/compute/sparse animation and its playback controls |
+| [mod-animation.md](context/mod-animation.md) | INI-driven baked/compute animation and its playback controls |
 | [assets.md](context/assets.md) | Asset index/preview, Asset texture saves, Asset Fill, legacy face alignment |
 | [asset-capture.md](context/asset-capture.md) | Add/Update Asset from frame dumps, capture texture roles, GIMI face placement, Manager captures |
 | [texture-save.md](context/texture-save.md) | color adjustment preview and Save to Texture |
 | [materials.md](context/materials.md) | renderer, TSL materials, game material channels, AO/shadows |
 | [game-profiles.md](context/game-profiles.md) | game profile JSON, registry, detection weights, per-game texture/material/geometry values, Asset type mapping |
 | [weight-rig.md](context/weight-rig.md) | Weight data, Rig.json, mod palette proofs, model rig, posing, Physics, humanoid controls |
-| [animation-playback.md](context/animation-playback.md) | game-clip catalogs, playback, sequences, root motion, secondary motion, shared libraries, props |
+| [animation-playback.md](context/animation-playback.md) | game-clip catalogs, playback, sequences, root motion, secondary motion, props |
 | [game-extract.md](context/game-extract.md) | any game-folder extraction (shared runtime, trust, install rules) |
-| [game-extract-wuwa.md](context/game-extract-wuwa.md) | WuWa reader, index, shared-library build, montages, blueprint/effect props |
 | [game-extract-zzz.md](context/game-extract-zzz.md) | ZZZ reader, index, Avatar proof, facial curves, props and visibility windows |
 | [game-extract-gimi.md](context/game-extract-gimi.md) | Genshin reader, index, attachments, Mecanim motion, controller sequences, props, skill objects |
-| [game-extract-nte.md](context/game-extract-nte.md) | NTE user key and mappings, base-tier textures, character Assets, section exclusion, UE5 clip fields, physics layers |
 | [frontend.md](context/frontend.md) | panels, selection, mesh-edit UI, UV inspection, environment, layout, i18n |
 | [builds-tests.md](context/builds-tests.md) | portable builds, native helper SDKs, features.ini, test infrastructure |
 

@@ -22,7 +22,7 @@ from .dnf import DNF_FALSE, DNF_TRUE, dnf_and, dnf_or
 from .draw_scan import _buffer_resource_at_draw, _scan_sections_for_draws
 from .effects_mask import mask_bindings_at_draw
 from .sections import ResourceTable, first_source
-from .skeleton_programs import native_component_palettes, merged_skeleton_layouts
+
 from .concat_palette import concat_palettes
 from .pool_skin import pool_skin_outputs
 from .stream_sets import stream_set_lookup
@@ -284,11 +284,8 @@ def build_draw_groups(sections, resources, var_prefix=None, source=None, seen=No
     """
     resources = ResourceTable.normalize(resources)
 
-    merged_layouts = (merged_skeleton_layouts(sections, external_neutral)
-                      if "merged_skeleton_program" in handlers else {})
-    native_components, native_altered = (
-        native_component_palettes(sections, external_neutral)
-        if "native_component_skeleton" in handlers else ({}, frozenset()))
+    merged_layouts = {}
+    native_components, native_altered = {}, frozenset()
     if seen is None:
         seen = {}
     if section_info is None:

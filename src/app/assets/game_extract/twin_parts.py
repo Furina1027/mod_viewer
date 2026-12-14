@@ -8,7 +8,7 @@ prop's motion instead: each of its bones gets the prop bone's pose, composed wit
 
 import numpy as np
 
-from app.assets.game_extract.wuwa_blueprint_props import poses
+from app.assets.game_extract.prop_library import poses
 
 MAX_VERTICES = 20000
 ITERATIONS = 40

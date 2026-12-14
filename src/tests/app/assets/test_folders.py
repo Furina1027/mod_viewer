@@ -32,9 +32,9 @@ def test_asset_folder_registry_lifecycle(tmp_path):
         "type": "GIMI", "path": mod_folders.normalize_path(root), "enabled": True}]
     assert saved["modFolders"] == []
     assert asset_folders.set_enabled(root, False, filename)[0]["enabled"] is False
-    entries = asset_folders.edit_folder(root, "WWMI", root, filename)
+    entries = asset_folders.edit_folder(root, "ZZMI", root, filename)
     assert entries == [{
-        "type": "WWMI", "path": mod_folders.normalize_path(root), "enabled": False}]
+        "type": "ZZMI", "path": mod_folders.normalize_path(root), "enabled": False}]
     assert asset_folders.set_enabled(root, True, filename)[0]["enabled"] is True
     assert asset_folders.delete_folder(root, filename) == []
     assert os.path.isdir(root)
@@ -55,7 +55,7 @@ def test_non_boolean_asset_enabled_is_rejected(tmp_path, enabled):
         asset_folders.load_registry(filename)
 
 
-@pytest.mark.parametrize("asset_type", ["GIMI", "ZZMI", "WWMI"])
+@pytest.mark.parametrize("asset_type", ["GIMI", "ZZMI"])
 def test_supported_asset_types_and_multiple_roots(tmp_path, asset_type):
     filename = _config(tmp_path)
     first = _directory(tmp_path, f"{asset_type}-one")
@@ -67,7 +67,7 @@ def test_supported_asset_types_and_multiple_roots(tmp_path, asset_type):
 
 @pytest.mark.parametrize("asset_type", ["gimi", "SRMI", ""])
 def test_invalid_asset_type_is_rejected(tmp_path, asset_type):
-    with pytest.raises(asset_folders.AssetFolderError, match="must be one of GIMI, ZZMI, WWMI"):
+    with pytest.raises(asset_folders.AssetFolderError, match="must be one of GIMI, ZZMI"):
         asset_folders.add_folder(asset_type, _directory(tmp_path, "root"), _config(tmp_path))
 
 
@@ -92,7 +92,7 @@ def test_enabled_entries_filter_by_type_without_dropping_registry_state():
         {"type": "GIMI", "path": "gimi-current", "enabled": True},
         {"type": "GIMI", "path": "gimi-old", "enabled": False},
         {"type": "ZZMI", "path": "zzmi-current", "enabled": True},
-        {"type": "WWMI", "path": "wwmi-legacy"},
+        {"type": "ZZMI", "path": "zzmi-legacy"},
     ]
 
     assert asset_folders.enabled_entries(entries) == [entries[0], entries[2], entries[3]]

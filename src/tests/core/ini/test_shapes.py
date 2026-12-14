@@ -1,6 +1,5 @@
 """Shape-slider discovery cases with explicit regression fixtures."""
 
-from core.ini.analysis import analyze_ini
 from core.ini.shapes import extract_shape_sliders
 from core.ini.parser import extract_resources
 from core.ini.sections import parse_sections
@@ -155,45 +154,6 @@ filename = SecondTarget.buf
                for slider in sliders)
 
 
-def test_wwmi_sparse_shape_slider_is_discovered():
-    text = r"""
-[Constants]
-global persist $shape01 = 0
-global $shapekey_vertex_offset_batch1 = 3
-
-[CommandListDrawSlider.Shape01]
-x87 = $shape01 * x87
-
-[CommandListSetshape01]
-$\WWMIv1\shapekey_id = 161
-$\WWMIv1\shapekey_value = $shape01
-
-[CommandListSetupShapeKeysBatch]
-cs-t33 = ResourceShapeKeyOffsetBuffer
-[CommandListLoadShapeKeysBatch]
-cs-t0 = ResourceShapeKeyVertexIdBuffer
-cs-t1 = ResourceShapeKeyVertexOffsetBuffer
-[CommandListApplyShapeKeys]
-cs-t6 = ResourcePositionBuffer
-
-[ResourcePositionBuffer]
-stride = 12
-filename = Meshes/Position.buf
-[ResourceShapeKeyOffsetBuffer]
-filename = Meshes/ShapeKeyOffset.buf
-[ResourceShapeKeyVertexIdBuffer]
-filename = Meshes/ShapeKeyVertexId.buf
-[ResourceShapeKeyVertexOffsetBuffer]
-filename = Meshes/ShapeKeyVertexOffset.buf
-"""
-    secs = sections(text)
-    sliders = extract_shape_sliders(secs, extract_resources(secs))
-    assert (len(sliders) == 1), (f"one WWMI sparse slider is found (got {sliders})")
-    slider = sliders[0]
-    assert (slider.get("shape_id") == 161 and slider.get("buffer_shape_id") == 162 and
-          slider.get("sparse_entry_offset") == 3 and
-          slider.get("vertex_offset_file") == "Meshes/ShapeKeyVertexOffset.buf"), (f"WWMI slider aligns its key ID, batch records, and sparse buffers (got {slider})")
-    assert "shader_base_file" not in slider
 
 
 def test_zzmi_midpoint_pair_sliders_are_discovered():
@@ -349,27 +309,3 @@ filename = Meshes/ShapeKeyVertexOffset.buf
 """
 
 
-def test_wwmi_shape_weights_derived_in_draw_sections_become_rule_driven_shapes():
-    analysis = analyze_ini(sections(_DERIVED_WWMI_SHAPES), var_prefix="mod::")
-    outfit_0_or_1 = [[{"var": "mod::outfit", "value": "0", "negate": False}],
-                     [{"var": "mod::outfit", "value": "1", "negate": False}]]
-    neither = [[{"var": "mod::outfit", "value": "0", "negate": True},
-                {"var": "mod::outfit", "value": "1", "negate": True}]]
-    # Runtime guards are draw evidence; an else of a runtime guard, a guard
-    # mixing runtime and control tests, and a non-literal writer are skipped.
-    assert analysis.state_rules == [
-        {"var": "mod::fitShape", "value": "1", "conditions": outfit_0_or_1},
-        {"var": "mod::fitShape", "value": "0", "conditions": neither},
-    ]
-    assert [(item["var"], item.get("derived")) for item in analysis.shapes] == [
-        ("mod::fitShape", True)]
-    # An undeclared derived weight starts at 3DMigoto's 0, not its first write.
-    assert analysis.defaults["mod::fitShape"] == "0"
-    shape = analysis.shapes[0]
-    # Without an authored cs-t6 the INI's only file-backed vb0 is the base.
-    assert (shape["base_file"], shape["stride"], shape["shape_id"],
-            shape["buffer_shape_id"], shape["ui_section"]) == (
-        "Meshes/Position.buf", 12, 0, 0, None)
-    # Standalone extraction keeps reporting authored sliders only.
-    secs = sections(_DERIVED_WWMI_SHAPES)
-    assert extract_shape_sliders(secs, extract_resources(secs)) == []

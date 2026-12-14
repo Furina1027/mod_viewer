@@ -35,13 +35,10 @@ upstream files.
 
 ## Game extraction helper
 
-- Mod Viewer builds a minimal helper directly against CUE4Parse revision
-  `cb909733773daea9015a67f6955d6f2ec24d3629` (Apache-2.0), preserving the parser
-  revision previously used by the extractor. Source: https://github.com/FabianFG/CUE4Parse
 - ACL `414689d5cff4286a7898487a46dc5e48005d38da` and RTM
   `d7982f2b2524feeb322f424b29cf43df30b5d5b7` use MIT licenses.
-- Oodle decompression uses the same pinned OodleUE 2026-06-04-1357 binary selected
-  by that parser, from https://github.com/WorkingRobot/OodleUE. Oodle is an
+- Oodle decompression uses the pinned OodleUE 2026-06-04-1357 binary, from
+  https://github.com/WorkingRobot/OodleUE. Oodle is an
   Epic Games/RAD Game Tools component; its upstream terms apply.
 - zlib-ng uses the pinned decoder distributed by Zlib-ng.NET 1.0.0,
   https://github.com/NotOfficer/Zlib-ng.NET (MIT wrapper; zlib license for zlib-ng).
@@ -50,17 +47,7 @@ upstream files.
   from the pinned CPython 3.14.2 Windows embeddable package (https://www.python.org/),
   redistributed under the Microsoft Visual C++ Redistributable terms.
 - The self-contained .NET runtime and locked NuGet libraries retain their
-  upstream licenses. ImageSharp 3.1.12 retains its Six Labors Split License and
-  known upstream advisories. The affected image operations are unreachable through
-  the helper's extraction operations; see the [reachability review](../native/game-extract/README.md).
-- The bundled `assets/game-extract/licenses` directory contains source licenses,
-  NuGet license texts, package metadata and a package inventory. Dependency pins
-  and source archive checksums are maintained in `tools/build_game_extract.py`
-  and `native/game-extract/locks/`.
-
-The helper runs only for explicit game extraction/index jobs and writes native
-mesh/property/animation data into private staging. CUE4Parse-MCP is no longer
-distributed or invoked.
+  upstream licenses.
 
 ## ZZZ extraction reader
 
@@ -69,7 +56,7 @@ distributed or invoked.
   decoder source (MIT), both decoders rebuilt from that source.
   Source: https://github.com/Escartem/AnimeStudio
 - The build excludes the GUI, media exporters, FBX library and Ooz distribution.
-  It reuses the pinned WuWa Oodle decoder and the bundled VC++ runtime described
+  It reuses the pinned Oodle decoder and the bundled VC++ runtime described
   above. Both native ACL sources embed ACL/RTM code under their MIT licenses;
   those notices are retained.
 - Managed libraries use committed NuGet dependency locks and retain their license

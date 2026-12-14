@@ -8,7 +8,7 @@ Clip playback is in [animation-playback.md](animation-playback.md).
 - Advertise only usable authored Blend streams. First Weight access lazily decodes
   one model-wide blob with per-mesh ranges from the loaded model's retained
   manifest (never rebuild geometry); failures degrade the feature, not loading.
-  Inputs: GIMI float/u32, WWMI R8 (4/8 influences), WWMI R16 and rigid u32, all
+  Inputs: GIMI float/u32, R8 (4/8 influences), R16 and rigid u32, all
   into one u32/float runtime representation.
 - Bone identity is mod-relative Blend source plus resolved offset, namespace and
   verified layout domain; IBs only preserve compact vertex mapping. Selection is
@@ -37,7 +37,7 @@ Clip playback is in [animation-playback.md](animation-playback.md).
 
 ## Authored skeletons (`Rig.json`)
 
-- Exact registered WWMI/ZZMI Asset/range bindings may supply a root `Rig.json`
+- Exact registered ZZMI Asset/range bindings may supply a root `Rig.json`
   (`mod-viewer-rig` v1/v2, Asset coordinates), read only on Weight/Rig access from
   retained manifests through Asset containment. Validate ordered parents, finite
   translations, near-unit quaternions, uniform v1 reference scales (uniform mirror
@@ -45,13 +45,10 @@ Clip playback is in [animation-playback.md](animation-playback.md).
   keeps nonuniform scale and sparse palettes.
 - An exact Asset binding with a valid `Rig.json` always binds its rig and clips;
   INI/Blend palette proofs only choose the palette. A proof wins when it holds: an
-  explicit Blend-content fingerprint; an Asset-declared stock WWMI merged palette
-  with same-INI template proof (the INI may declare only some components, as split
-  mods do, if each declared entry equals the Asset's and includes the bound
-  component); a stock ZZMI binding proven against captured native position/Blend
-  hashes; or a native WWMI per-component palette (below). With no proof, IDs index
-  the bound component's own palette (a merged, VertexVG, remapped or R16 WWMI
-  source, the Asset's merged palette, whose IDs are absolute slots); IDs it lacks
+  explicit Blend-content fingerprint or a stock ZZMI binding proven against
+  captured native position/Blend hashes. With no proof, IDs index
+  the bound component's own palette (the Asset's merged palette, whose IDs are
+  absolute slots); IDs it lacks
   stay at rest. Decode shape, a duplicated Asset palette (the first binds) and
   stale or unreadable reference geometry or captured metadata never stop the rig:
   they only withhold the face-morph binding and stream evidence. Only identity and
@@ -89,51 +86,6 @@ Clip playback is in [animation-playback.md](animation-playback.md).
 
 ## Mod palette proofs
 
-- WWMI native per-component palette: a same-INI `match_first_index` override in an
-  INI that never runs a skeleton/Blend remapper or assigns `vs`, `vs-cb3/4`, Blend
-  layout or palette variables outside custom shader sections, with an unaltered
-  file-backed R8 Blend. Its domain names the root override and must equal the exact
-  Asset binding; IDs outside the component's palette stay at rest.
-- WWMI external calls are limited to WWMI core, RabbitFX pixel helpers, output-only
-  built-ins and sibling pixel/draw lists. A sibling INI's list (unique namespace or
-  unique un-namespaced global) may only branch, write unqualified/RabbitFX variables
-  and IniParams, bind pixel/output-merger state (geometry stages only in custom
-  shaders), draw and, if namespaced, write its own resources; never compute, UAVs,
-  VB/IB or qualified writes. The skeleton contract itself stays same-INI.
-- WWMI stock merged adapter: frame-state and merge-status programs verify merger
-  inputs/outputs, publishing, native CB/Blend bindings, direct or verified-helper
-  draw ownership and every component's merge offset/count (skipped ones included).
-  Gate variables (frame id, per-component locals, status resets) only time a merge,
-  so a merge-status component may sit behind a frame gate of literal constants and
-  flags that follows the toggled frame id; layout identity is those constants,
-  never the gating; literal flag writes to plain variables are ignored in the binder
-  and cleanup lists. A component may split its draws into consecutive guarded
-  blocks (only pixel state between), each verified alone with the same proxy triple.
-  Layouts may exceed 256 bones (each component at most 256, total at most 1024);
-  out-of-range writes drop. Verified shared R8 streams keep raw palette IDs without
-  adding `vg_offset` (which stays provenance); namespace/domain keys separate them
-  from legacy offset-decoded sources. Translate saved legacy Weight IDs once, only
-  for exact loaded verified sources, without writing metadata on load; presets keep
-  unambiguous legacy aliases.
-- Stock remap adapters use full R16 VertexVG IDs with unchanged weights, verifying
-  forward/reverse maps on positive influences; 512 default or explicit 512/1024
-  maps, 4/8 influences, R16/R32 tables. Blend and VertexVG hold equal vertex counts;
-  `custom_vertex_count` may overstate but must cover every vertex the remapped draw
-  uses; an unremapped tail may serve other draws natively. Tables read lazily
-  through ModSource/BufferStore; invalid or truncated maps fail Weight explicitly.
-  Shared Asset palettes may reach 1024 entries when a verified proxy program
-  projects each drawn palette to R8.
-- Exporter variants that cannot change bone-ID mapping keep the proof (mesh scale,
-  CB copies with/without `ref`, spacing, dotted names, pixel/flag state, ignored
-  bare words, merge-only components, null proxies, unused remaps, neutral command
-  lists). A component's proxy triple may follow unconditional pixel setup but must
-  be unconditional and precede the shared binder. Pixel-slot save/restore helpers
-  may use empty placeholders only when every consumer is pixel-only, never touching
-  protected rig resources; their draws inherit the proof only when called from the
-  proven override. Pixel-only commands are projected out of template matching but
-  kept for protected-resource and remap validation; never project variable writes,
-  geometry or compute. Blend stays file-backed; any other writer of vb4, `vs-cb3/4`
-  or protected resources, or another merger/binder run, rejects.
 - ZZMI merged palette: a root override's closure runs one skin list whose exact
   reference kernel reads a file-backed 32-byte Blend and 40-byte position stream
   against one merge list's output and binds the result as `vb0`. The merge kernel
@@ -159,18 +111,14 @@ Clip playback is in [animation-playback.md](animation-playback.md).
   with `handling = skip` and `draw = <count>, 0`; only stock texture/ORFix/NNFix
   helpers are allowed. First-index-only hash Assets match a unique captured
   component by geometry hash and first index.
-- Direct indexed WWMI Assets keep private captured skin layouts and compact IDs,
-  load weights lazily through containment and validate palettes against Rig.json
-  reference hashes. Asset Weight/Rig posing is temporary; never persist selection
-  or presets to an Asset.
 
 ## Model rig, posing and Physics
 
 - Model Rig assembly is a viewer-owned graph over source rigs. Keep
   `SourceBoneRef {sourceKey,boneId}` and `${sourceKey}#bone=${boneId}`. Equal
   numeric IDs group directly only when every source declares validated model-wide
-  IDs in one domain (R16 Blend, active VertexVG remap or one verified shared WWMI
-  layout); different layouts never share numeric identity, and R16 IDs never get
+  IDs in one domain (R16 Blend or active VertexVG remap); different layouts never
+  share numeric identity, and R16 IDs never get
   offsets added again. Otherwise joints and hierarchy stay source-local, each
   source binding independently to the same humanoid controls.
 - Each source joint picks its nearest eligible control before local inheritance;

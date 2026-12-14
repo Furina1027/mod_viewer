@@ -10,7 +10,7 @@ from pathlib import Path
 
 from app.settings.game_folders import GAME_KINDS
 from core.games.registry import asset_spec
-from . import gi, nte, wwmi, zzz
+from . import gi, zzz
 
 
 class UnsupportedGame(ValueError):
@@ -18,7 +18,7 @@ class UnsupportedGame(ValueError):
         super().__init__("Game rig/animation extraction is not available for this game yet.")
 
 
-_ADAPTERS = {adapter.EXTRACTION: adapter for adapter in (wwmi, zzz, gi, nte)}
+_ADAPTERS = {adapter.EXTRACTION: adapter for adapter in (zzz, gi)}
 
 
 def backend_for(kind):

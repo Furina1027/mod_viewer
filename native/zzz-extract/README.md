@@ -16,15 +16,14 @@ The build pins original AnimeStudio commit
 `76234e9f6f5a839504f41f9612719529fe2309a5` and verifies its source archive's
 SHA-256. It compiles its managed Unity reader, the ZZZ V2 ACL decoder and the
 Genshin Impact database ACL decoder (`AnimeStudio.ACL.DB`) from source.
-SDK discovery is shared with the WuWa helper: PATH or an explicit `--dotnet`
-override, with a prerequisite warning when the required SDK is missing. See the
-[build prerequisites](../game-extract/README.md).
+SDK discovery uses PATH or an explicit `--dotnet` override, with a
+prerequisite warning when the required SDK is missing.
 The decoder distributed with that revision crashes on supported ZZZ tracks;
 rebuilding its unchanged native source avoids that stale binary. No Ultimate
 fork, GUI, FBX exporter, YAML clip exporter, image/audio decoder or updater is
 included. The managed reader retains its internal YAML types because native
 object classes implement those interfaces; the helper never exports YAML.
-Oodle uses the same pinned decoder archive as WuWa. Transitive managed packages
+Oodle uses the pinned decoder archive. Transitive managed packages
 are locked in `locks/`; dependency changes require `--update-locks` and renewed
 native geometry/animation verification. The helper bundles .NET 10.0.13.
 
@@ -138,7 +137,7 @@ binding, conversion, saved-file validation and scale-aware deformation. Real
 game files are never committed as fixtures.
 
 The app distribution shares identical helper files in `assets/extractors.zip`;
-see the [portable packaging contract](../game-extract/README.md). Unpacking is lazy,
+see [builds and tests](../../context/builds-tests.md). Unpacking is lazy,
 verified and confined to a private temporary directory, including on read-only
 application installations. Source native development keeps the normal publish
 directory.

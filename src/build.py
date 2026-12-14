@@ -697,7 +697,7 @@ def main():
 
     os.chdir(HERE)
     helpers = [os.path.join(HERE, "..", "tools", name)
-               for name in ("build_game_extract.py", "build_zzz_extract.py")]
+               for name in ("build_zzz_extract.py",)]
     for helper in helpers:
         run([sys.executable, helper, "--check-sdk", "--dotnet", args.dotnet])
     python = None

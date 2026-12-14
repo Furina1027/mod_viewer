@@ -79,9 +79,8 @@ from app.assets.animations import MAX_PROP_BONES, MAX_PROP_VERTICES, PROP_AFFINE
 from . import gi_animation, gi_index, gi_props, legacy_clip, unity_index, unity_prop_textures, unity_props
 from .animator_sequences import _fade, _playable
 from .pipeline import rest_worlds
+from .prop_library import Writer, poses
 from .runtime import ExtractionCancelled, check_cancelled, clear_samples
-from .wuwa_blueprint_props import poses
-from .wuwa_props import Writer
 from .unity_animation import dimension, sample_channels
 from .unity_native import mesh_placement
 
